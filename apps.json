@@ -1,0 +1,103 @@
+{
+  "name": "iBuilder",
+  "identifier": "dev.ibuilder.source",
+  "subtitle": "Switch games you own, built on your iPhone",
+  "description": "The official releases of iBuilder, from github.com/Absenti/iBuilder. The app contains no game, no firmware and no keys: use it only with games you own and keys dumped from your own console. Not affiliated with Nintendo.",
+  "sourceURL": "https://raw.githubusercontent.com/Absenti/iBuilder/main/apps.json",
+  "iconURL": "https://raw.githubusercontent.com/Absenti/iBuilder/main/docs/assets/icon.png",
+  "website": "https://github.com/Absenti/iBuilder",
+  "tintColor": "#EFB15A",
+  "apps": [
+    {
+      "name": "iBuilder",
+      "bundleIdentifier": "dev.ibuilder.app",
+      "developerName": "Absenti",
+      "subtitle": "Switch games, built on your iPhone",
+      "localizedDescription": "iBuilder turns a Switch game dump you own into a native iOS build on the iPhone itself: extract, rewrite, translate the shaders, sign and play. Experimental: results differ per game.\n\nNo game, firmware or key is included or downloaded. Use it only with your own games and the prod.keys of your own console. Not affiliated with Nintendo or Apple.\n\nWhat the app can do depends on the certificate you install it with: see the README.",
+      "iconURL": "https://raw.githubusercontent.com/Absenti/iBuilder/main/docs/assets/icon.png",
+      "tintColor": "#EFB15A",
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "0.1.8",
+          "buildVersion": "12",
+          "date": "2026-11-23T14:31:19Z",
+          "localizedDescription": "> [!WARNING]\n> No game, firmware or key is included or downloaded. Use iBuilder only with games you own and the `prod.keys` dumped from your own console. Not affiliated with Nintendo or Apple.\n\n> [!IMPORTANT]\n> **Every game rebuilds its shaders once** after this update: the shader chain moves to `6c53446391cc` (nxnative 033793f0), and a library is named by its chain. iOS's Metal shader cache also starts empty once, so the first play of each game stutters more.\n\n**New**\n- **Shader chain 6c53446391cc**, nxnative's current one: 37 upstream translator and host changes, including the Switch 2 mesh/task fixes. The Rust build gives the same library bytes as upstream (5,348 Ocarina shaders compared).\n- **More games found compatible**: shader readers for EA (FIFA 18: 0 → 330 shaders), CRI CPK, Diablo III, Unreal IoStore and encrypted paks, Smash Bros. Ultimate, Trinity (stored files), Frostbite (stored data), TT Games DAT, Larian LSPK, Blizzard CASC, Camelot CRA, PDAT, Rockstar RPF6, REDengine, RAGE WAD, NXCX, Telltale, GIANTS SHARC, Virtuos VBF, UbiArt IPK v5, MT Framework ARC v9. OpenGL and Vulkan games get their shaders too (glslang is now in the app; the engine compiles them on the phone).\n- **Build screen: Mode Cool / Fast** in place of Close. Cool (default) keeps the app smooth and the phone cooler; Fast builds at full speed, hotter. A running build follows a change.\n- **Faster builds**: a per-shader stream instead of batches; a rebuild after an update or a DLC reuses the shaders that did not change; a build resumed after iOS ended the app keeps half its threads instead of one. The build log now shows where the time went (translator, SPIRV-Cross, cores busy, translator GC).\n- **Settings**: *Check the shader cache* (on: a game iOS's cache forgot after a reboot or an iOS update is prepared again), *Faster shader preparation* (off: the device's full compiler concurrency when cool or charging), *Optimized translator (experimental)* (off: smaller shaders, may show graphics…",
+          "downloadURL": "https://github.com/Absenti/iBuilder/releases/download/v0.1.8/GameApp-rust-20261123-142811-rustcf3c2f55.ipa",
+          "size": 42455597,
+          "sha256": "6f38777d442df4a3d95d8afbfbc26f2979ab44b33eedd545a6567eb26881b966",
+          "minOSVersion": "26.0"
+        },
+        {
+          "version": "0.1.7",
+          "buildVersion": "10",
+          "date": "2026-11-22T19:54:57Z",
+          "localizedDescription": "> [!WARNING]\n> No game, firmware or key is included or downloaded. Use iBuilder only with games you own and the `prod.keys` dumped from your own console. Not affiliated with Nintendo or Apple.\n\n**New**\n- **No rebuild after an app update** that does not change what a built game is made of (a new *framework id*: host, rewriter, assembler, signer, profiles, game tables). The first update to 0.1.7 still rebuilds each game once.\n- **Beach Buggy Racing 2**: shaders read from Vector Unit's `.apf` archives (0 → 496), and the game no longer quits at start (engine: the friends notification queue opens offline). A game marked \"no shader\" by an older split is split again automatically.\n- **\"Not supported yet\"** on a game whose build found no shader it can read (Play asks first); **\"The game closed itself\"** on the next launch when a game calls exit at start, with Share the log.\n- Shader preparation progress in the Library's one-game view and the iPad hero.\n\n**Fixes**\n- **Exported IPAs rejected by on-device signers** (FlareStore: \"Can't get BundleID, BundleVersion, or BundleExecute in Info.plist!\"): the exported `Info.plist` used `<true />`, which zsign's plist reader refuses; it is now written as `<true/>` and checked as zsign reads it.\n\n**Install**: SideStore source `https://raw.githubusercontent.com/Absenti/iBuilder/main/apps.json`, or the `.ipa` below. Bundle id `dev.ibuilder.app`, iOS 26+, iPhone 12 or later. Assets: the `.ipa`, its `.sha256`, and `.ipa.verify.tar.gz` (the verifier that checked it: 251 checks passed).",
+          "downloadURL": "https://github.com/Absenti/iBuilder/releases/download/v0.1.7/GameApp-rust-20261122-195251-rust2353f307.ipa",
+          "size": 40973312,
+          "sha256": "5ec6372e61e52386f6a64aa3e83568d2517e29692c49a73eb14e435c9bc22a68",
+          "minOSVersion": "26.0"
+        },
+        {
+          "version": "0.1.4",
+          "buildVersion": "5",
+          "date": "2026-11-22T16:28:12Z",
+          "localizedDescription": "> [!WARNING]\n> No game, firmware or key is included or downloaded. Use iBuilder only with games you own and the `prod.keys` dumped from your own console. Not affiliated with Nintendo or Apple.\n\n**New: iPhone 12 and later**\n- **GPUs without BC textures** (A14–A16, e.g. iPhone 12–15 non-Pro, A14–A16 iPads) now take the engine path ported from the community fork [mianmuhammadse/nxnative `no-bc`](https://github.com/mianmuhammadse/nxnative/tree/no-bc) (MIT): BC1–5 decoded on the GPU at upload, BC1/2/3 stored as ASTC 4x4 (a quarter of the memory), CPU only for BC6H/BC7/3D. Automatic. `DM_NO_BC_GPU=0` / `DM_NO_BC_ASTC=0` switch back for comparison.\n- **Memory-pressure response** on iOS: the engine trims its caches on a system memory warning or low headroom.\n- Not yet tested on an A14–A16 device here: reports with logs are welcome.\n\nRequirements: iPhone 12 or later (A14+, Metal 4) or an iPad with A14/M1 or later, iOS/iPadOS 26+.\n\n**Install**: SideStore source `https://raw.githubusercontent.com/Absenti/iBuilder/main/apps.json`, or the `.ipa` below. Bundle id `dev.ibuilder.app`. Assets: the `.ipa`, its `.sha256`, and `.ipa.verify.tar.gz` (the verifier that checked it: 244 checks passed).",
+          "downloadURL": "https://github.com/Absenti/iBuilder/releases/download/v0.1.4/GameApp-rust-20261122-162610-rust7d81008a.ipa",
+          "size": 40938569,
+          "sha256": "3138649e53715cdcb228532620a9c06778d778a46974ec1210fd26a3042f37e4",
+          "minOSVersion": "26.0"
+        },
+        {
+          "version": "0.1.3",
+          "buildVersion": "4",
+          "date": "2026-11-22T15:19:40Z",
+          "localizedDescription": "> [!WARNING]\n> No game, firmware or key is included or downloaded. Use iBuilder only with games you own and the `prod.keys` dumped from your own console. Not affiliated with Nintendo or Apple.\n\n**New**\n- **Choose which game's shaders are prepared**: the Build tab lists the games waiting for shader preparation with their progress. Per game: *Prepare this one now* (the current one pauses and keeps what it finished), *Pause / Resume*, *Skip / Queue again*. The order persists; a newly built game now goes to the end of the queue.\n\n**Fixes**\n- **Full IPA export rejected by on-device signers** (FlareStore: \"Can't get BundleID, BundleVersion, or BundleExecute in Info.plist!\"): `Info.plist` is now written first in the IPA (it sat past 4 GB behind the game's RomFS, a ZIP64 offset many unzippers mishandle). Exports above 4 GB warn and offer the light export; the written IPA is reopened and checked.\n\n**Install**: SideStore source `https://raw.githubusercontent.com/Absenti/iBuilder/main/apps.json`, or the `.ipa` below. Bundle id `dev.ibuilder.app`, iOS 26+. Assets: the `.ipa`, its `.sha256`, and `.ipa.verify.tar.gz` (the verifier that checked it: 244 checks passed).",
+          "downloadURL": "https://github.com/Absenti/iBuilder/releases/download/v0.1.3/GameApp-rust-20261122-151758-rust7d81008a.ipa",
+          "size": 40921895,
+          "sha256": "342354c3b34ae15c3a26b04c661e555e7f725cf58d34d37e6f33482a49d5ac41",
+          "minOSVersion": "26.0"
+        },
+        {
+          "version": "0.1.2",
+          "buildVersion": "3",
+          "date": "2026-11-22T14:45:59Z",
+          "localizedDescription": "> [!WARNING]\n> No game, firmware or key is included or downloaded. Use iBuilder only with games you own and the `prod.keys` dumped from your own console. Not affiliated with Nintendo or Apple.\n\n**New**\n- **Export without a `.p12`**: with no signing certificate in iBuilder, a build is signed ad hoc for export only; export the IPA and install it with your signing tool (SideStore, AltStore, Sideloadly, Xcode or a certificate provider re-signs it). The `.p12` is now needed only to play inside iBuilder; importing one later offers \"Sign again to play\".\n- **GPUs without BC textures** (A14–A16 devices, e.g. iPhone 12–15 non-Pro): detected automatically; BC textures are decoded on the CPU. Untested on such devices: expect slow loading and high memory use; reports welcome.\n\n**Install**: SideStore source `https://raw.githubusercontent.com/Absenti/iBuilder/main/apps.json`, or the `.ipa` below. Bundle id `dev.ibuilder.app`, iOS 26+. Assets: the `.ipa`, its `.sha256`, and `.ipa.verify.tar.gz` (the verifier that checked it: 240 checks passed).",
+          "downloadURL": "https://github.com/Absenti/iBuilder/releases/download/v0.1.2/GameApp-rust-20261122-144325-rust7d81008a.ipa",
+          "size": 40854278,
+          "sha256": "812162fa910190a3dfd52c90d27fbfd5c72e2b4a7a34abb5fc554bc49bbcc9f3",
+          "minOSVersion": "26.0"
+        },
+        {
+          "version": "0.1.1",
+          "buildVersion": "2",
+          "date": "2026-11-22T11:29:50Z",
+          "localizedDescription": "> [!WARNING]\n> No game, firmware or key is included or downloaded. Use iBuilder only with games you own and the `prod.keys` dumped from your own console. Not affiliated with Nintendo or Apple.\n\n**Fixes**\n- The first build of a game now waits for, and includes, its update and DLC (it could start while the update was still downloading)\n- A game's settings sheet no longer grows wider than the screen\n- The selected tab no longer draws its icon over its label\n- NAS listing: updates and DLC are classified and grouped under their game; a base game on the iPhone offers its update from the NAS\n- Review fixes (r5): NAS cover reads, free space never read as 0, warm-up wait bounded, discarding a paused rebuild keeps the working build, boot-loop guard on device, stricter no-spawn gate\n\n**Install**: SideStore source `https://raw.githubusercontent.com/Absenti/iBuilder/main/apps.json`, or the `.ipa` below. Bundle id `dev.ibuilder.app`, iOS 26+. Assets: the `.ipa`, its `.sha256`, and `.ipa.verify.tar.gz` (the verifier that checked it: 236 checks passed).",
+          "downloadURL": "https://github.com/Absenti/iBuilder/releases/download/v0.1.1/GameApp-rust-20261122-112359-ruste60b40aa.ipa",
+          "size": 40842032,
+          "sha256": "26df6758bd5580187771769967cf0fa83dac20a8b90dec7b948f8a33b79f0cf1",
+          "minOSVersion": "26.0"
+        },
+        {
+          "version": "0.1.0",
+          "buildVersion": "1",
+          "date": "2026-11-22T11:21:28Z",
+          "localizedDescription": "First public release. No game, firmware or key included: use only games you own and keys from your own console.",
+          "downloadURL": "https://github.com/Absenti/iBuilder/releases/download/v0.1.0/GameApp-rust-20261122-110304-ruste60b40aa.ipa",
+          "size": 40825776,
+          "sha256": "9488428539047632f0f5780ab2230b7d94332f3d0badb41b675f3a0309bfda6b",
+          "minOSVersion": "26.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.developer.kernel.increased-memory-limit"
+        ],
+        "privacy": {
+          "NSPhotoLibraryAddUsageDescription": "Saves the screenshots and clips you take while playing to your photo library."
+        }
+      }
+    }
+  ],
+  "news": []
+}
