@@ -1,0 +1,4 @@
+# Patch files that tools/gen_patch_tables.py reads from this folder INSTEAD of the engine's (or in addition to them): upstream nxnative changes ported before the pinned engine has them.
+# path (relative to the engine's dm folder's parent: dm/...)	sha256 of the engine file it replaces (- = a file the engine does not have)	what it is
+# gen_patch_tables.py stops when the engine's file no longer has that sha256 (or a new file appears in the engine) and differs from this copy: the engine moved, redo the port
+# (an engine file equal to this copy is fine: remove the row and the file then). The Rust tables (src/tables.rs) and coverage.tsv are generated from the engine plus this folder.
