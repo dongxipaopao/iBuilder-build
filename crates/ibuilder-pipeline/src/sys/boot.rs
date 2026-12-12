@@ -697,6 +697,8 @@ impl DlopenBoot {
             crate::env::restore_boot_env(); // this refused boot's own variables (`run_boot`) do not stay in the process either
             return (3, -1);
         }
+        crate::sys::signals::note_step("boot-redirect");
+        log.line("[gameapp] step: boot-redirect");
         if redirect::redirect_guest_output(&v.docs.guest_log()) {
             log.line("[gameapp] the guest's fd 1/2 now go to Documents/gameapp.guest.log (not the console's)");
         } else {
@@ -729,6 +731,8 @@ impl DlopenBoot {
             redirect::restore_output();
             return (3, -1);
         };
+        crate::sys::signals::note_step("boot-fwload-identify");
+        log.line("[gameapp] step: boot-fwload-identify");
         // dyld returns an image already loaded at this path whatever the file holds now (sys::fwload): the Oodle decoder of the shader extraction loaded the framework of the game it
         // built, and a game built since would boot that one's code.
         RELOAD_REFUSED.store(false, Ordering::SeqCst);
@@ -749,6 +753,8 @@ impl DlopenBoot {
             "[gameapp] engine host: {} (Documents/engine/boot.marker written)",
             active_host_id(&docs_root)
         ));
+        crate::sys::signals::note_step("dlopen-framework");
+        log.line("[gameapp] step: dlopen-framework");
         // SAFETY: dlopen of a NUL-terminated path.
         let h = unsafe { libc::dlopen(path.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
         if h.is_null() {
@@ -763,6 +769,19 @@ impl DlopenBoot {
             return (3, -1);
         }
         log.line("[gameapp] dlopen OK");
+        crate::sys::signals::note_step("dlopen-ok");
+        // The framework's base for the signal line's `DmGameProbe+0xoffset`: dlsym of the entry
+        // point, then dladdr for its image base (outside the handler, where dyld locks are fine).
+        {
+            let sym = unsafe { libc::dlsym(h, c"dm_host_probe_boot".as_ptr()) };
+            if !sym.is_null() {
+                let mut info: libc::Dl_info = unsafe { std::mem::zeroed() };
+                // SAFETY: `sym` is a loaded image's symbol; dladdr fills `info` or returns 0.
+                if unsafe { libc::dladdr(sym, &mut info) } != 0 && !info.dli_fbase.is_null() {
+                    crate::sys::signals::note_image(1, info.dli_fbase as usize, "DmGameProbe");
+                }
+            }
+        }
         if let Some(id) = fw_id {
             fwload::record(id);
         }
@@ -787,7 +806,9 @@ impl DlopenBoot {
             log.line(&format!(
                 "[gameapp] as-reserve: first boot after a build in this session, ceiling {:.2} GB at launch: {}",
                 ceiling as f64 / 1_073_741_824.0,
-                if do_reserve { "the block goes in after the dlopen" } else { "no block" }
+                crate::sys::signals::note_step("boot-reserve-decision");
+        log.line("[gameapp] step: boot-reserve-decision");
+        if do_reserve { "the block goes in after the dlopen" } else { "no block" }
             ));
         }
         if do_reserve {
@@ -801,6 +822,8 @@ impl DlopenBoot {
         }
         // The window. The engine presents into front_metal_layer(), which the host answers from what dm_front_set_layer was given; with none, the engine reads "no window" and draws nothing, which is
         // how a game that ran and played its audio was never seen (device, 2026-11-17).
+        crate::sys::signals::note_step("boot-set-layer");
+        log.line("[gameapp] step: boot-set-layer");
         let set_layer = host_symbol("dm_front_set_layer");
         let layer = game_layer();
         if !set_layer.is_null() && !layer.is_null() {
@@ -813,6 +836,8 @@ impl DlopenBoot {
                 if set_layer.is_null() { "this host has no dm_front_set_layer: an older host-prebuilt.dylib" } else { "the app created none" }
             ));
         }
+        crate::sys::signals::note_step("boot-fs-ops");
+        log.line("[gameapp] step: boot-fs-ops");
         // DirectArchive for .nsp/.xci (engine-patches/0550): the app's file-system seam, before anything can open the game's RomFS image.
         // SAFETY: `fs_ops()` returns either null or the FFI crate's static `hyper_fs_ops_t` table.
         unsafe { register_fs_ops(&host_symbol, fs_ops(), log) };
@@ -852,6 +877,8 @@ impl DlopenBoot {
                 }
             ));
         }
+        crate::sys::signals::note_step("boot-probe-lookup");
+        log.line("[gameapp] step: boot-probe-lookup");
         let boot = host_symbol("dm_host_probe_boot");
         if boot.is_null() {
             host_marker_end(&docs_root, "no-entry-point");
@@ -884,6 +911,8 @@ impl DlopenBoot {
         };
         // SAFETY: `boot` is the host's `int dm_host_probe_boot(const char *patched, const char *modules, const char *profile)`.
         let boot = unsafe { std::mem::transmute::<*mut c_void, ProbeBoot>(boot) };
+        crate::sys::signals::note_step("dm-host-probe-boot");
+        log.line("[gameapp] step: dm-host-probe-boot");
         let end = run_probe_boot(
             ProbeCall {
                 boot,

@@ -6,15 +6,20 @@ import Foundation
 /// with no error dialog), the NEXT launch reads the leftover stage and shows it, so a silent
 /// exit still leaves a visible clue.
 ///
-/// Kept in `UserDefaults` as well as `Documents/.diag/launch-stage.txt`: on tvOS Documents is
-/// not a place an app can count on writing (Caches and defaults are), and a breadcrumb that
-/// never landed diagnoses nothing. `mark` synchronizes so the stage survives an instant death.
+/// Kept in `UserDefaults` as well as `.diag/launch-stage.txt` under `Engine.documents`
+/// (Caches on a TV, where the raw `.documentDirectory` is not writable): the file is written
+/// with an explicit `fsync` BEFORE anything else, because `UserDefaults.synchronize()` is
+/// queued through cfprefsd and a SIGSEGV a millisecond later (the tvOS Diagnostics tap,
+/// 0.3.17: no `diag-open` anywhere in the log) loses it. The history lives in the same file
+/// (one `HH:mm:ss stage` per line, last 16) so it survives the same way.
 enum LaunchBreadcrumb {
     private static let defaultsKey = "launch-stage"
     private static let historyKey = "launch-stage-history"
     private static var file: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(".diag/launch-stage.txt")
+        Engine.documents.appendingPathComponent(".diag/launch-stage.txt")
+    }
+    private static var historyFile: URL {
+        Engine.documents.appendingPathComponent(".diag/launch-history.txt")
     }
 
     /// The stage the previous launch died at, read once before this launch overwrites it.
@@ -40,21 +45,40 @@ enum LaunchBreadcrumb {
     /// "HH:mm:ss stage": one screenshot of Diagnostics then shows exactly where a
     /// launch or a Play stopped (gate step, play-chain, guest-file env, first frame).
     static var history: [String] {
-        UserDefaults.standard.stringArray(forKey: historyKey) ?? []
+        let fromDefaults = UserDefaults.standard.stringArray(forKey: historyKey) ?? []
+        let fromFile = ((try? String(contentsOf: historyFile, encoding: .utf8)) ?? "")
+            .split(separator: "\n").map(String.init)
+        // The fsynced file is the one that survives a crash; defaults only ever lag it.
+        return fromFile.count >= fromDefaults.count ? fromFile : fromDefaults
     }
 
     static var currentStage: String? { UserDefaults.standard.string(forKey: defaultsKey) }
 
     static func mark(_ stage: String) {
-        UserDefaults.standard.set(stage, forKey: defaultsKey)
         let f = DateFormatter()
         f.dateFormat = "HH:mm:ss"
         var h = history
         h.append("\(f.string(from: Date())) \(stage)")
-        UserDefaults.standard.set(Array(h.suffix(16)), forKey: historyKey)
+        h = Array(h.suffix(16))
+        // The files first, fsynced: this is the copy that must exist if the very next line of
+        // code is the one that kills the process. Defaults follow for the readers that use them.
+        writeSynced(stage + "\n", to: file)
+        writeSynced(h.joined(separator: "\n") + "\n", to: historyFile)
+        UserDefaults.standard.set(stage, forKey: defaultsKey)
+        UserDefaults.standard.set(h, forKey: historyKey)
         UserDefaults.standard.synchronize()
-        let url = file
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? stage.write(to: url, atomically: true, encoding: .utf8)
+    }
+
+    /// Write `text` to `url` and fsync before returning (no atomic rename: a torn last line
+    /// still names the stage, and the rename's directory entry is one more thing to lose).
+    private static func writeSynced(_ text: String, to url: URL) {
+        let fm = FileManager.default
+        try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if !fm.fileExists(atPath: url.path) { _ = fm.createFile(atPath: url.path, contents: nil) }
+        guard let handle = try? FileHandle(forWritingTo: url) else { return }
+        defer { try? handle.close() }
+        try? handle.truncate(atOffset: 0)
+        try? handle.write(contentsOf: Data(text.utf8))
+        try? handle.synchronize()
     }
 }
