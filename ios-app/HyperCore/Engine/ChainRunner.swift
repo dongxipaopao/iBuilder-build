@@ -936,12 +936,25 @@ final class ChainRunner: ObservableObject {
             // file backing and let jetsam kill the game at the ~2 GB cap.
             setenv("IBUILDER_TV", "1", 1)
             setenv("DM_GUEST_FILE", "1", 1)
-            // No anonymous guest block on a TV: a DM_AS_AT/DM_ALIAS_SIZE from env.txt
-            // would make the host MAP_FIXED its pool into RAM and jetsam at ~2 GB.
+            // Clear a stale DM_AS_AT from env.txt (an address from another process
+            // would make the host MAP_FIXED over whatever lives there now). The
+            // guest VA block itself is still reserved by the chain right after the
+            // framework dlopen: PROT_NONE address space costs no footprint, and the
+            // host maps its sparse files over that block. Without it the host
+            // mmap'd 5 GiB at nnosInitialize into the 3.96 GiB hole the framework's
+            // 2.04 GiB span left in the TV's one 6 GiB hole and died (errno 12).
             unsetenv("DM_AS_AT")
             unsetenv("DM_AS_SIZE")
             setenv("DM_GUEST_FILE_DIR", caches.path, 1)
             setenv("DM_GUEST_FILE_MIN_FREE", "268435456", 1)
+            // iOS-only host features stay off on a TV, whatever env.txt or the game's
+            // settings carried over from the phone: MetalFX (no MetalFX framework on
+            // tvOS -- the present's scaler would weak-bind its classes to zero) and
+            // phone/touch haptics (no taptic engine, no touch pad). Controller
+            // rumble is the physical pad's own and is not touched here.
+            setenv("DM_PRESENT_UPSCALE", "off", 1)
+            setenv("DM_PHONE_HAPTICS", "0", 1)
+            setenv("DM_TOUCH_HAPTICS", "0", 1)
             LaunchBreadcrumb.markPlay("play-guest-file-env")
         }
         setenv("IBUILDER_DOCS_ROOT", Engine.documents.path, 1)
