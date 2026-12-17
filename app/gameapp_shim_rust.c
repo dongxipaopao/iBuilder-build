@@ -563,7 +563,7 @@ static int sign_cb(void *user, const char *framework_dir, const char *exe, char 
         snprintf(ident, sizeof ident, "%.*s", identifier_cap - 1, identifier);
     } else {
         ibuilder_self_identifier(ident, (int) sizeof ident);
-        if (ident[0] == 0) snprintf(ident, sizeof ident, "dev.ibuilder.app");
+        if (ident[0] == 0) snprintf(ident, sizeof ident, "dev.ibuilder.beta");
     }
     fill(identifier, identifier_cap, ident);
     if (err && err_cap > 0) err[0] = 0;
@@ -626,7 +626,7 @@ static int sign_adhoc_cb(void *user, const char *framework_dir, const char *exe,
         snprintf(ident, sizeof ident, "%.*s", identifier_cap - 1, identifier);
     } else {
         ibuilder_self_identifier(ident, (int) sizeof ident);
-        if (ident[0] == 0) snprintf(ident, sizeof ident, "dev.ibuilder.app");
+        if (ident[0] == 0) snprintf(ident, sizeof ident, "dev.ibuilder.beta");
     }
     fill(identifier, identifier_cap, ident);
     fill(mode, mode_cap, "adhoc(zsign, no certificate: export only)");
@@ -651,7 +651,7 @@ int gameapp_sign_framework_again(const char *framework_dir, const char *exe)
     if (framework_dir == NULL || exe == NULL || framework_dir[0] == 0 || exe[0] == 0) return 11;
     char ident[256] = {0};
     ibuilder_self_identifier(ident, (int) sizeof ident);
-    if (ident[0] == 0) snprintf(ident, sizeof ident, "dev.ibuilder.app");
+    if (ident[0] == 0) snprintf(ident, sizeof ident, "dev.ibuilder.beta");
     int rc = device_identity_sign(framework_dir, exe, ident);
     logln("[gameapp] sign again with this app's identity (an export-only build): %s/%s -> %d", framework_dir, exe, rc);
     return rc;
