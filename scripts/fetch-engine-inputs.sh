@@ -37,6 +37,7 @@ RUST_CHAIN="$(grep -v '^#' "$ROOT/scripts/rust-shader-chain.txt" | head -1 | tr 
 
 mkdir -p "$ROOT/dist/host-next" "$ROOT/dist/frameworks/device" "$ROOT/dist/font"
 cp "$X/host/host-prebuilt-loadable-ios.dylib" "$ROOT/dist/host-next/"
+[ -f "$X/host/HOST-MANIFEST.txt" ] && cp "$X/host/HOST-MANIFEST.txt" "$ROOT/dist/host-next/"
 rm -rf "$ROOT/dist/frameworks/device/RyujinxShaderBridge.framework"
 cp -R "$X/frameworks/device/RyujinxShaderBridge.framework" "$ROOT/dist/frameworks/device/"
 cp "$X/font/"* "$ROOT/dist/font/"
