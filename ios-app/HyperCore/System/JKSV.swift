@@ -157,7 +157,7 @@ enum JKSV {
         case .liveAside(let aside):
             RunJournal.app("JKSV : l'ancienne sauvegarde de \(gameName) est restée dans \(aside.lastPathComponent)")
             // `kept` exists here (a live save is always snapshotted first): that snapshot is where the old save is
-            let stamp = kept.map { Saves.humanStamp.string(from: $0.date) } ?? "?"
+            let stamp = kept.map { Self.stamp($0.date) } ?? "?"
             cleanupEmptyGameDir()
             return Outcome(ok: false, message: "存档替换失败：请还原导入前的自动备份（\(stamp)）。")
         }
@@ -167,13 +167,20 @@ enum JKSV {
         }
         RunJournal.app("JKSV : import dans \(gameName) (\(said))" + (kept.map { " · ancienne sauvegarde gardée : \($0.folder)" } ?? ""))
         let what = summary(said)
-        let message = kept.map { "存档已导入到 \(gameName)（\(what)），原存档已自动备份（\(Saves.humanStamp.string(from: $0.date))），重启游戏生效。" }
+        let message = kept.map { "存档已导入到 \(gameName)（\(what)），原存档已自动备份（\(Self.stamp($0.date))），重启游戏生效。" }
             ?? "存档已导入到 \(gameName)（\(what)），重启游戏生效。"
         return Outcome(ok: true, message: message)
     }
 
+    private nonisolated static func stamp(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale.current
+        f.setLocalizedDateFormatFromTemplate("d MMM yyyy HH:mm")
+        return f.string(from: date)
+    }
+
     /// Zip magic (`PK\x03\x04`, empty `PK\x05\x06`, spanned `PK\x07\x08`), whatever the file is named.
-    private static func isZip(_ url: URL) -> Bool {
+    private nonisolated static func isZip(_ url: URL) -> Bool {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
         defer { try? handle.close() }
         guard let head = try? handle.read(upToCount: 4), head.count == 4 else { return false }
@@ -181,7 +188,7 @@ enum JKSV {
     }
 
     /// One loose save file into the live save, same name replaced, the rest kept.
-    private static func importRawFile(_ source: URL, titleID: String, gameName: String) -> Outcome {
+    private nonisolated static func importRawFile(_ source: URL, titleID: String, gameName: String) -> Outcome {
         let fm = FileManager.default
         let name = source.lastPathComponent
         guard !name.isEmpty, name != ".", name != ".." else {
@@ -213,7 +220,7 @@ enum JKSV {
             return Outcome(ok: false, message: "存档文件 \(name) 导入失败：\(error.localizedDescription)。" + (kept != nil ? "原存档已自动备份，可在存档区还原。" : ""))
         }
         RunJournal.app("JKSV : import fichier \(name) dans \(gameName) (\(size) octets)")
-        let backup = kept.map { "原存档已自动备份（\(Saves.humanStamp.string(from: $0.date))），" } ?? ""
+        let backup = kept.map { "原存档已自动备份（\(Self.stamp($0.date))），" } ?? ""
         return Outcome(ok: true, message: "存档文件 \(name) 已导入到 \(gameName)，\(backup)重启游戏生效。")
     }
 }
