@@ -1,0 +1,19 @@
+diff --git a/dm/gfx/nvn/nvn_mtl.m b/dm/gfx/nvn/nvn_mtl.m
+index d7e9aa0..09f551e 100644
+--- a/dm/gfx/nvn/nvn_mtl.m
++++ b/dm/gfx/nvn/nvn_mtl.m
+@@ -7066,7 +7066,13 @@ static int bcd_fmt(uint32_t f) {
+ static size_t g_up_staging_bytes;
+ // DM_LOW_MEMORY: 16 MiB a batch (two 8 MiB blocks), so a loading burst holds at most about three batches of staging in flight instead of three of 128 MiB. The cost: such a burst is
+ // cut into more batches, each its own upload command buffer, and the fourth waits for its slot's previous batch on the GPU (up_begin, WS_UPALLOC): slower loading and streaming
+-static unsigned up_batch_bytes(void) { return dm_low_memory() ? 16u * 1024u * 1024u : 128u * 1024u * 1024u; }
++// DM_NVN_UP_BATCH_MB=<MB> (16 to 512; kid-with-sword-remake L7.2 ships 48 on iOS): the batch's budget, whatever DM_LOW_MEMORY says; unset or empty = as before (16 with DM_LOW_MEMORY, else 128)
++static unsigned up_batch_bytes(void) {
++    static unsigned v;
++    if (!v) { const char *e = getenv("DM_NVN_UP_BATCH_MB"); long mb = e && *e ? atol(e) : 0; unsigned d = dm_low_memory() ? 16u * 1024u * 1024u : 128u * 1024u * 1024u;
++        v = mb > 0 ? (unsigned)(MAX(16, MIN(mb, 512))) << 20 : d; if (mb > 0) MLOG("upload batches: %u MB of staging each (DM_NVN_UP_BATCH_MB)", v >> 20); }
++    return v;
++}
+ #define UP_BATCH_BYTES up_batch_bytes()
+ 
+ 

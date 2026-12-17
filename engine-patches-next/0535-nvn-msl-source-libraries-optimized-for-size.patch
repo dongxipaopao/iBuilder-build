@@ -1,0 +1,111 @@
+diff --git a/dm/gfx/nvn/nvn_mtl.m b/dm/gfx/nvn/nvn_mtl.m
+index 307541e..d76ee60 100644
+--- a/dm/gfx/nvn/nvn_mtl.m
++++ b/dm/gfx/nvn/nvn_mtl.m
+@@ -13253,6 +13253,32 @@ static void pso_user_record(const char *fmt, ...) {
+     if (lib && path.lastPathComponent.length) objc_setAssociatedObject(lib, &g_lib_file, path.lastPathComponent, OBJC_ASSOCIATION_COPY_NONATOMIC);
+     return lib;
+ }
++// ---- engine-patches/0535: the libraries compiled from Metal SOURCE are optimized for size (MTLCompileOptions.optimizationLevel = MTLLibraryOptimizationLevelSize; DM_MTL_OPT_SIZE) ----
++// Apple, WWDC22 session 10102: a library compiled for size inlines and unrolls less, so the pipelines made from it compile up to 1.4x faster; the GPU may run them up to 4% slower.
++// The source compile is iOSBuilder's paches/0007 (src_compile, also the compile of 0008's live shaders), which load/prebuild_loadable.sh applies to a copy of this file AFTER every engine
++// patch, so it cannot be edited from here. It lands between the #define below and the #undef after lib_from_file and makes its options with [MTLCompileOptions new]: in that span the
++// name is DmMslCompileOptions, whose +new returns a real MTLCompileOptions (the class is a facade: a true subclass instance has none of its properties) with the level set, and 0007 then
++// sets mathMode = Relaxed, preserveInvariance = YES and, for a source using vertex_value, languageVersion 4.0. scripts/build-host.sh checks that 0007's line lands in the span.
++// The app's warm-up (GameAppWarm.cs WarmCompile) compiles the same sources ahead of time so that Metal's compile cache serves these compiles; the cache key includes the options (a Default-
++// level compile of a source compiled for size misses it), so the warm-up must set the same level. DM_MTL_OPT_SIZE=0 (dm_envflag.h, read once): the Default level, as before 0535, which
++// the warm-up's compiles then do not match (every library is compiled again here). On by default
++static int mtl_opt_size(void) {
++    static int v; static dispatch_once_t once;
++    dispatch_once(&once, ^{ int bad = 0; v = dm_env_flag("DM_MTL_OPT_SIZE", 1, &bad);
++        MLOG("shader libraries from source: optimizationLevel %s%s", v ? "Size (engine-patches/0535; DM_MTL_OPT_SIZE=0: Default)"
++             : "Default (DM_MTL_OPT_SIZE=0; the app's warm-up compiles for size, so Metal's compile cache has none of these)", bad ? "; [RED] DM_MTL_OPT_SIZE not understood: on" : ""); });
++    return v;
++}
++@interface DmMslCompileOptions : MTLCompileOptions @end
++@implementation DmMslCompileOptions
+++ (instancetype)allocWithZone:(struct _NSZone *)zone { return (DmMslCompileOptions *)[MTLCompileOptions allocWithZone:zone]; }   // never the empty subclass instance
+++ (instancetype)new {
++    MTLCompileOptions *o = [[MTLCompileOptions alloc] init];
++    if (mtl_opt_size()) o.optimizationLevel = MTLLibraryOptimizationLevelSize;
++    return (DmMslCompileOptions *)o;
++}
++@end
++#define MTLCompileOptions DmMslCompileOptions   // engine-patches/0535: up to the #undef after lib_from_file (paches/0007's src_compile)
+ // Metal retains a library's input data while its functions live. Borrowing one file mapping per library kept tens of thousands of separate VM regions in #2965's restricted iOS task
+ // map. For packed shader images (b-<chain>.img), msl_image_whole_init maps the image once when the task map fits it plus a 2 GiB reserve and hands Metal dispatch_data subranges:
+ // one VM mapping and clean reclaimable file pages on both macOS and iOS. Loose files (--shader-files, partial rebuilds) and images that do not fit whole follow lib_borrow: on iOS,
+@@ -13356,6 +13382,7 @@ static int lib_copy_mode(void) {
+     if (m == MAP_FAILED) { if (err) *err = [NSError errorWithDomain:NSPOSIXErrorDomain code:map_errno userInfo:@{NSLocalizedDescriptionKey: [NSString stringWithFormat:@"mmap failed %@", path]}]; return nil; }
+     return lib_mark_file(lib_from_map((msl_map){.data = m, .size = len, .base = m, .base_len = len}, err), path);
+ }
++#undef MTLCompileOptions   // engine-patches/0535: the span paches/0007's src_compile lands in ends here
+ // NVN depth mode (nvnDeviceSetDepthMode): every vertex library has two entry points (dmsh_entry.py vs_depth): main0 rewrites z for the GL convention (near = -w, NVN's default),
+ // main0_z leaves z as is (near = 0, which Link's Awakening, 13 Sentinels and Engage set). Loading picks by the mode the game set, so no game needs a setting for it.
+ // Cache vertex, domain and mesh entries by depth convention. Geometry stages also own a depth-dependent raster reader.
+diff --git a/dm/gfx/tests/Makefile b/dm/gfx/tests/Makefile
+index ee581c2..af31c0f 100644
+--- a/dm/gfx/tests/Makefile
++++ b/dm/gfx/tests/Makefile
+@@ -1525,6 +1525,14 @@ check_t_mip_skip: RUN_ENV = MTL_DEBUG_LAYER=1
+ clean:
+ 	rm -rf build
+ check_t_bc_cpu: RUN_ENV = MTL_DEBUG_LAYER=1
++# engine-patches/0535: the options of the libraries compiled from Metal source (DmMslCompileOptions, DM_MTL_OPT_SIZE), on and off
++t_mtl_opt_size: t_mtl_opt_size.m $(MTL_T_DEP)
++	clang $(CFLAGS) -fobjc-arc -o $@ t_mtl_opt_size.m $(MTL_T_SRC) $(FW)
++.PHONY: check_t_mtl_opt_size
++check_t_mtl_opt_size: t_mtl_opt_size
++	MTL_DEBUG_LAYER=1 ./t_mtl_opt_size && MTL_DEBUG_LAYER=1 ./t_mtl_opt_size off
++
++
+ # engine-patches/0415 revision 3 (review L8): the learned list's state is set back at graphics teardown
+ t_session_reset: t_session_reset.m $(MTL_T_DEP)
+ 	clang $(CFLAGS) -fobjc-arc -o $@ t_session_reset.m $(MTL_T_SRC) $(FW)
+diff --git a/dm/gfx/tests/t_mtl_opt_size.m b/dm/gfx/tests/t_mtl_opt_size.m
+new file mode 100644
+index 0000000..b2eb13f
+--- /dev/null
++++ b/dm/gfx/tests/t_mtl_opt_size.m
+@@ -0,0 +1,41 @@
++// The options of the libraries compiled from Metal source (engine-patches/0535, DM_MTL_OPT_SIZE): paches/0007's src_compile makes them with [MTLCompileOptions new], which in its span of
++// nvn_mtl.m is [DmMslCompileOptions new]. That span exists only in the copy load/prebuild_loadable.sh patches (scripts/build-host.sh checks 0007's line lands in it); here the class is
++// called by its name, after the #undef.
++//   t_mtl_opt_size        DM_MTL_OPT_SIZE unset: a real MTLCompileOptions (the class is a facade: an instance of a true subclass has none of its properties), optimizationLevel Size, every
++//                         other value the default of a plain [MTLCompileOptions new]; with 0007's values (mathMode Relaxed, preserveInvariance) a kernel compiles; read once
++//   t_mtl_opt_size off    DM_MTL_OPT_SIZE=0: the same object with the Default level, as before 0535
++// Usage: t_mtl_opt_size [off]
++#include "../nvn/nvn_mtl.m"
++void *front_metal_layer(void) { return NULL; }
++module_t *module_of(const void *p) { (void)p; return NULL; }
++module_t *g_mod; int g_nmod;
++void svc_thread_dump(void) {}
++uint64_t now_ns(void) { return bp_now(); }
++static int checks, failed;
++#define CHECK(c, ...) do { checks++; if (!(c)) { failed++; printf("  FAIL: "); printf(__VA_ARGS__); printf("\n"); } } while (0)
++int main(int argc, char **argv) { @autoreleasepool {
++    int off = argc > 1 && !strcmp(argv[1], "off");
++    if (off) setenv("DM_MTL_OPT_SIZE", "0", 1); else unsetenv("DM_MTL_OPT_SIZE");
++    MTLLibraryOptimizationLevel want = off ? MTLLibraryOptimizationLevelDefault : MTLLibraryOptimizationLevelSize;
++    MTLCompileOptions *o = [DmMslCompileOptions new], *plain = [MTLCompileOptions new];
++    CHECK(o && [o isKindOfClass:[MTLCompileOptions class]] && ![o isKindOfClass:[DmMslCompileOptions class]] && [o class] == [plain class],
++          "the options are a real MTLCompileOptions (%s; a plain one is %s)", object_getClassName(o), object_getClassName(plain));
++    CHECK(o.optimizationLevel == want, "optimizationLevel %ld, want %ld", (long)o.optimizationLevel, (long)want);
++    CHECK(plain.optimizationLevel == MTLLibraryOptimizationLevelDefault, "a plain MTLCompileOptions keeps the Default level (%ld)", (long)plain.optimizationLevel);
++    CHECK(o.mathMode == plain.mathMode && o.mathFloatingPointFunctions == plain.mathFloatingPointFunctions && o.languageVersion == plain.languageVersion
++          && o.preserveInvariance == plain.preserveInvariance && o.libraryType == plain.libraryType && !o.preprocessorMacros && !o.installName && !o.libraries
++          && o.maxTotalThreadsPerThreadgroup == plain.maxTotalThreadsPerThreadgroup && o.enableLogging == plain.enableLogging,
++          "nothing but the level differs from a plain [MTLCompileOptions new] (mathMode %ld/%ld, language %lu/%lu, invariance %d/%d)",
++          (long)o.mathMode, (long)plain.mathMode, (unsigned long)o.languageVersion, (unsigned long)plain.languageVersion, o.preserveInvariance, plain.preserveInvariance);
++    MTLCompileOptions *ai = [[DmMslCompileOptions alloc] init];
++    CHECK(ai && [ai class] == [plain class] && ai.optimizationLevel == MTLLibraryOptimizationLevelDefault, "alloc/init is a real MTLCompileOptions too, Default level (%s, %ld)", object_getClassName(ai), (long)ai.optimizationLevel);
++    setenv("DM_MTL_OPT_SIZE", off ? "1" : "0", 1);
++    CHECK([DmMslCompileOptions new].optimizationLevel == want && mtl_opt_size() == !off, "DM_MTL_OPT_SIZE is read once");
++    o.mathMode = MTLMathModeRelaxed; o.preserveInvariance = YES;   // paches/0007 src_compile's values
++    id<MTLDevice> dev = MTLCreateSystemDefaultDevice(); NSError *e = nil;
++    id<MTLLibrary> lib = [dev newLibraryWithSource:@"#include <metal_stdlib>\nusing namespace metal;\n"
++        "kernel void k(device float4 *b [[buffer(0)]], uint i [[thread_position_in_grid]]) { float4 x = b[i]; for (int j = 0; j < 16; j++) x = sin(x) * 1.5f + cos(x.yzwx); b[i] = x; }\n" options:o error:&e];
++    id<MTLFunction> fn = [lib newFunctionWithName:@"k"];
++    CHECK(lib && fn && [dev newComputePipelineStateWithFunction:fn error:&e], "a kernel compiles with these options and makes a pipeline (%s)", e ? e.localizedDescription.UTF8String : "ok");
++    printf("t_mtl_opt_size%s: %d checks, %d failed\n", off ? " off" : "", checks, failed); return failed != 0;
++}}

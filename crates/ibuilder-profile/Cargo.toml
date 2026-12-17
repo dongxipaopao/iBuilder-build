@@ -1,0 +1,33 @@
+[package]
+name = "ibuilder-profile"
+description = "Game profile derivation (profile_guess / game.py profile / nacp) and profile comparison"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+sha2 = { workspace = true }
+# the shared rules for an id used as a folder name (hc_core::path)
+hc-core = { path = "../hc-core" }
+rayon = { workspace = true }
+lz4_flex = { workspace = true }
+# the GitHub contents listing of an upstream game folder (upstream.rs); the same crate the pipeline already links
+serde_json = "1"
+# the ZBIC decoder (NSO flag bit 7): one implementation for the toolchain
+ibuilder-nso = { path = "../ibuilder-nso" }
+# `image::image_data` / `source::ReadAt`: the one reader of a RomFS image every stage shares (a DirectArchive image's data, registered by the chain)
+ibuilder-shadersplit = { path = "../ibuilder-shadersplit" }
+# the record of a refreshed table folder (refresh.rs), shared with the pack top-up that applies it
+ibuilder-pipeline = { path = "../ibuilder-pipeline" }
+
+[dev-dependencies]
+ibuilder-testkit = { path = "../ibuilder-testkit" }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+
+[lib]
+name = "ibuilder_profile"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ibuilder-profile"
+path = "src/bin/ibuilder-profile.rs"

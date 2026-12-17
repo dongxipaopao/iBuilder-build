@@ -1,0 +1,66 @@
+diff --git a/dm/host/hle_ldn.c b/dm/host/hle_ldn.c
+index bb5b6c3..ced5c32 100644
+--- a/dm/host/hle_ldn.c
++++ b/dm/host/hle_ldn.c
+@@ -251,7 +251,8 @@ static uint64_t ldn_resolve_lcid(const ldn_ctx *ctx, uint64_t lcid) {
+     uint64_t nacp_lcid = 0;
+     if (dm_control_read(NACP_LOCAL_COMM_ID, &nacp_lcid, sizeof nacp_lcid, NULL, 0) == 0 && nacp_lcid)
+         return nacp_lcid;
+-    return DM_GAME_PROGRAM_ID;
++    uint64_t pid = dm_profile()->program_id;   // engine-patches/0579: a generic host (DM_GAME_PROGRAM_ID 0) takes the runtime profile's program ID
++    return pid ? pid : DM_GAME_PROGRAM_ID;
+ }
+ 
+ static const char *ldn_ip_str(uint32_t ip_n, char buf[INET_ADDRSTRLEN]) {
+diff --git a/dm/host/tests/Makefile b/dm/host/tests/Makefile
+index 441087c..2a730b8 100644
+--- a/dm/host/tests/Makefile
++++ b/dm/host/tests/Makefile
+@@ -375,8 +375,8 @@ run: $(B)/t_lan_discovery
+ $(B)/t_lan_discovery: t_lan_discovery.m ../lan_discovery.m ../dm_lan_peers.h ../net_socket.h ../hle.h ../dm.h $(GAME_H) | $(B)
+ 	$(CLANG) -O1 -g -fobjc-arc -Wall -Werror -Wno-unused-function $(if $(findstring -fsanitize,$(SAN)),,-fsanitize=address,undefined) -I.. $(GINC) -o $@ t_lan_discovery.m -framework Foundation -framework Network
+ run: $(B)/t_ldn
+-$(B)/t_ldn: t_ldn.c ../hle_ldn.c ../net_socket.h ../hle.h ../dm.h $(GAME_H) | $(B)
+-	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function $(if $(findstring -fsanitize,$(SAN)),,-fsanitize=address,undefined) -I.. $(GINC) -o $@ t_ldn.c
++$(B)/t_ldn: t_ldn.c ../hle_ldn.c ../net_socket.h ../hle.h ../dm.h $(GAME_H) ../hle_profile.c ../hle_profile.h | $(B)
++	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function $(if $(findstring -fsanitize,$(SAN)),,-fsanitize=address,undefined) -I.. $(GINC) -o $@ t_ldn.c ../hle_profile.c
+ 
+ $(B)/t_pctl: t_pctl.c ../hle_misc.c ../hle.h ../dm.h $(GAME_H) | $(B)
+ 	$(CLANG) -O1 -Wall -Werror -Wno-unused-function -I.. $(GINC) -o $@ t_pctl.c
+diff --git a/dm/host/tests/t_ldn.c b/dm/host/tests/t_ldn.c
+index a3d8613..31001e8 100644
+--- a/dm/host/tests/t_ldn.c
++++ b/dm/host/tests/t_ldn.c
+@@ -495,21 +495,29 @@ static void check_nacp_lcid(void) {
+     memcpy(nacp + NACP_LOCAL_COMM_ID + 8, &shared_lcid, sizeof shared_lcid);
+     f = fopen(nacp_path, "wb");
+     if (f) { fwrite(nacp, 1, sizeof nacp, f); fclose(f); }
+-    CHECK(ldn_resolve_lcid(&ctx, UINT64_MAX) == DM_GAME_PROGRAM_ID, "zero LocalCommunicationId[0] falls back to DM_GAME_PROGRAM_ID");
++    CHECK(ldn_resolve_lcid(&ctx, UINT64_MAX) == (dm_profile()->program_id ? dm_profile()->program_id : DM_GAME_PROGRAM_ID), "zero LocalCommunicationId[0] falls back to DM_GAME_PROGRAM_ID");
+ 
+     // 3. Truncated control.nacp falls back to DM_GAME_PROGRAM_ID
+     f = fopen(nacp_path, "wb");
+     if (f) { fwrite(nacp, 1, NACP_LOCAL_COMM_ID + 4, f); fclose(f); }
+-    CHECK(ldn_resolve_lcid(&ctx, UINT64_MAX) == DM_GAME_PROGRAM_ID, "short control.nacp falls back to DM_GAME_PROGRAM_ID");
++    CHECK(ldn_resolve_lcid(&ctx, UINT64_MAX) == (dm_profile()->program_id ? dm_profile()->program_id : DM_GAME_PROGRAM_ID), "short control.nacp falls back to DM_GAME_PROGRAM_ID");
+ 
+     // 4. Missing control.nacp falls back to DM_GAME_PROGRAM_ID
+     unlink(nacp_path);
+     setenv("DM_CONTROL_NACP", "/nonexistent/t_ldn/control.nacp", 1);
+-    CHECK(ldn_resolve_lcid(&ctx, UINT64_MAX) == DM_GAME_PROGRAM_ID, "missing control.nacp falls back to DM_GAME_PROGRAM_ID");
++    CHECK(ldn_resolve_lcid(&ctx, UINT64_MAX) == (dm_profile()->program_id ? dm_profile()->program_id : DM_GAME_PROGRAM_ID), "missing control.nacp falls back to DM_GAME_PROGRAM_ID");
+     unsetenv("DM_CONTROL_NACP");
+ }
+ 
++static void check_profile_lcid(void) {
++    ldn_ctx ctx = {0};
++    uint64_t want = dm_profile()->program_id ? dm_profile()->program_id : DM_GAME_PROGRAM_ID;
++    CHECK(ldn_resolve_lcid(&ctx, UINT64_MAX) == want, "ldn_resolve_lcid(UINT64_MAX) uses dm_profile()->program_id");
++    CHECK(ldn_resolve_lcid(&ctx, 0x0100123456780000ull) == 0x0100123456780000ull, "ldn_resolve_lcid preserves explicit lcid");
++}
++
+ int main(void) {
++    check_profile_lcid();
+     check_offline_hooks();
+     check_wire_codec();
+     check_pktinfo_send();

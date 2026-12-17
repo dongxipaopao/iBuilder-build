@@ -1,0 +1,49 @@
+diff --git a/dm/gfx/nvn/nvn_mtl.m b/dm/gfx/nvn/nvn_mtl.m
+index 0f3b2ff..6112b1f 100644
+--- a/dm/gfx/nvn/nvn_mtl.m
++++ b/dm/gfx/nvn/nvn_mtl.m
+@@ -7833,7 +7833,7 @@ static int oom_trim_retry(const char *what) {
+     if (on_sub_thread()) {
+         spare_trim(1, &sn);
+         movie_trim(1);
+-        pkg_evict_idle(&en);
++        pkg_evict_idle(PKG_IDLE_CRIT_DS, &en);
+         geo_big_trim(0, &gn);
+         for (unsigned s = 0; s < 3; s++) {
+             if ((g_up_cb && s == g_up_cur_slot) || atomic_load(&g_up_alloc_busy[s])) continue;
+diff --git a/dm/gfx/nvn/nvn_teardown.inc b/dm/gfx/nvn/nvn_teardown.inc
+index 0d8526b..679cf08 100644
+--- a/dm/gfx/nvn/nvn_teardown.inc
++++ b/dm/gfx/nvn/nvn_teardown.inc
+@@ -647,6 +647,7 @@ void dm_gfx_teardown(void) { @autoreleasepool {
+     g_res_objects = nil;
+     g_res_last_use = nil;
+     g_res = nil;
++    atomic_store_explicit(&g_res_alloc_bytes, 0, memory_order_relaxed);
+     pthread_mutex_unlock(&g_res_mu);
+     pthread_mutex_unlock(&g_res_commit_mu);
+ 
+diff --git a/dm/gfx/tests/t_pso_warm.m b/dm/gfx/tests/t_pso_warm.m
+index 1e053da..7b90f1f 100644
+--- a/dm/gfx/tests/t_pso_warm.m
++++ b/dm/gfx/tests/t_pso_warm.m
+@@ -604,6 +604,19 @@ static void tail_floor_case(void) {
+     // an unbounded prewarm keeps no floor
+     warm_load_begin(); warm_budget_begin(0); warm_tail_floor_begin();
+     EXPECT("unbounded prewarm: no tail floor", 0, (long)atomic_load(&g_warm_avail_floor));
++    // engine-patches-next/0586 + 0583: iOS head floor keeps 7 GiB reserve at 8 GiB (12.5% spend),
++    // and warm_tail_floor_begin still moves an iOS head stop (reason 2) to the 1 GiB absolute tail floor.
++    warm_load_begin(); unsetenv("DM_PSO_TAIL_FLOOR_MB");
++    EXPECT("iOS head floor keeps 7 GiB at 8 GiB", 7168, (long)(warm_budget_floor(8ull << 30, 1) >> 20));
++    g_fake_avail = 8ull << 30; warm_budget_begin(1);
++    atomic_store(&g_warm_avail_floor, warm_budget_floor(8ull << 30, 1));
++    g_fake_avail = 6800ull << 20;
++    EXPECT("iOS 7 GiB head floor stops upfront prewarm at 6.8 GB", 1, warm_budget_exceeded());
++    EXPECT("iOS head floor stop reason 2", 2, atomic_load(&g_warm_budget_stop));
++    warm_tail_floor_begin();
++    EXPECT("tail moves iOS head floor to 1 GB absolute floor", 1024, (long)(atomic_load(&g_warm_avail_floor) >> 20));
++    EXPECT("tail lifts iOS head floor stop", 0, atomic_load(&g_warm_budget_stop));
++    EXPECT("tail continues at 6.8 GB under absolute floor", 0, warm_budget_exceeded());
+     unsetenv("DM_PSO_TAIL_FLOOR_MB"); g_warm_avail_fn = NULL; warm_load_begin();
+ }
+ 

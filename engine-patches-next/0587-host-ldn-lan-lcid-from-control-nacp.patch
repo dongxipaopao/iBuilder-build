@@ -1,0 +1,80 @@
+diff --git a/dm/host/hle_ldn.c b/dm/host/hle_ldn.c
+index ced5c32..777a1ef 100644
+--- a/dm/host/hle_ldn.c
++++ b/dm/host/hle_ldn.c
+@@ -249,7 +249,7 @@ static uint64_t ldn_resolve_lcid(const ldn_ctx *ctx, uint64_t lcid) {
+     if (lcid != UINT64_MAX) return lcid;
+     if (ctx->test_default_lcid) return ctx->test_default_lcid;
+     uint64_t nacp_lcid = 0;
+-    if (dm_control_read(NACP_LOCAL_COMM_ID, &nacp_lcid, sizeof nacp_lcid, NULL, 0) == 0 && nacp_lcid)
++    if (dm_control_read(NACP_LOCAL_COMM_ID, &nacp_lcid, sizeof nacp_lcid, NULL, 0) == 0 && nacp_lcid && nacp_lcid != UINT64_MAX)   // engine-patches-next/0587: -1 is no ID
+         return nacp_lcid;
+     uint64_t pid = dm_profile()->program_id;   // engine-patches/0579: a generic host (DM_GAME_PROGRAM_ID 0) takes the runtime profile's program ID
+     return pid ? pid : DM_GAME_PROGRAM_ID;
+diff --git a/dm/host/lan_discovery.m b/dm/host/lan_discovery.m
+index 1304546..c9c110c 100644
+--- a/dm/host/lan_discovery.m
++++ b/dm/host/lan_discovery.m
+@@ -211,6 +211,7 @@ static void ensure_instance(void) {
+     const char *pid = dm_profile()->id;   // engine-patches/0576
+     if (pid[0] && strspn(pid, "0") != strlen(pid)) snprintf(g_title, sizeof g_title, "%s", pid);
+     if (dm_control_read(LAN_NACP_LCID, ids, sizeof ids, NULL, 0)) memset(ids, 0, sizeof ids);
++    if (!ids[0] || ids[0] == UINT64_MAX) ids[0] = dm_profile()->program_id;   // engine-patches-next/0587: as hle_ldn.c's ldn_resolve_lcid (-1 is no ID)
+     if (!ids[0]) ids[0] = DM_GAME_PROGRAM_ID;
+     if (!ids[0] && g_title[0]) ids[0] = strtoull(g_title, NULL, 16);   // engine-patches/0576: a generic host's program ID is the runtime profile's
+ #endif
+@@ -1088,6 +1089,10 @@ static void apply_path(nw_path_t path) {
+ 
+ // ---------------------------------------------------------------- session
+ static void session_stop(void) {
++    // engine-patches-next/0587: ensure_instance caches the identity once per process; the iOS app runs a second game in the same one
++    g_instance[0] = g_id[0] = g_title[0] = 0;
++    g_nlcid = 0;
++    g_lcid_text[0] = 0;
+     if (!g_running && !g_monitor && !g_probe) return;
+     g_running = 0;
+     g_advertise = 0;
+diff --git a/dm/host/tests/Makefile b/dm/host/tests/Makefile
+index 2a730b8..e7b819c 100644
+--- a/dm/host/tests/Makefile
++++ b/dm/host/tests/Makefile
+@@ -372,8 +372,8 @@ $(B)/t_ssl: t_ssl.m ../hle_ssl.c ../hle_ssl_apple.m ../ssl_backend.h test_ssl_tr
+ 	$(CLANG) -O1 -g -fobjc-arc -Wall -Werror -Wno-unused-function $(if $(findstring -fsanitize,$(SAN)),,-fsanitize=address,undefined) -I.. $(GINC) -o $@ t_ssl.m ../hle_net_backend.c ../hle_net_resolve.c ../hle_ssl_apple.m -framework Foundation -framework Security
+ # HTTP discovery's TXT rule for DM_NETWORK=lan: the same title, or a LocalCommunicationId both games' control data list
+ run: $(B)/t_lan_discovery
+-$(B)/t_lan_discovery: t_lan_discovery.m ../lan_discovery.m ../dm_lan_peers.h ../net_socket.h ../hle.h ../dm.h $(GAME_H) | $(B)
+-	$(CLANG) -O1 -g -fobjc-arc -Wall -Werror -Wno-unused-function $(if $(findstring -fsanitize,$(SAN)),,-fsanitize=address,undefined) -I.. $(GINC) -o $@ t_lan_discovery.m -framework Foundation -framework Network
++$(B)/t_lan_discovery: t_lan_discovery.m ../lan_discovery.m ../dm_lan_peers.h ../net_socket.h ../hle.h ../dm.h $(GAME_H) ../hle_profile.c ../hle_profile.h | $(B)
++	$(CLANG) -O1 -g -fobjc-arc -Wall -Werror -Wno-unused-function $(if $(findstring -fsanitize,$(SAN)),,-fsanitize=address,undefined) -I.. $(GINC) -o $@ t_lan_discovery.m ../hle_profile.c -framework Foundation -framework Network
+ run: $(B)/t_ldn
+ $(B)/t_ldn: t_ldn.c ../hle_ldn.c ../net_socket.h ../hle.h ../dm.h $(GAME_H) ../hle_profile.c ../hle_profile.h | $(B)
+ 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function $(if $(findstring -fsanitize,$(SAN)),,-fsanitize=address,undefined) -I.. $(GINC) -o $@ t_ldn.c ../hle_profile.c
+diff --git a/dm/host/tests/t_lan_discovery.m b/dm/host/tests/t_lan_discovery.m
+index 2cb5eae..d1fc64e 100644
+--- a/dm/host/tests/t_lan_discovery.m
++++ b/dm/host/tests/t_lan_discovery.m
+@@ -105,6 +105,16 @@ static void check_lcid_set(void) {
+     CHECK(g_nlcid == 0 && !g_lcid_text[0]);
+ }
+ 
++static void check_session_stop_forgets_identity(void) {
++    // a second game in the same process (the iOS app) must not announce the first one's title and IDs
++    snprintf(g_instance, sizeof g_instance, "first"); snprintf(g_id, sizeof g_id, "0123456789abcdef");
++    snprintf(g_title, sizeof g_title, SCARLET);
++    const uint64_t one[] = { 0x0100A3D008C5C000ull };
++    lcid_set(one, 1);
++    session_stop();
++    CHECK(!g_instance[0] && !g_id[0] && !g_title[0] && g_nlcid == 0 && !g_lcid_text[0]);
++}
++
+ static void check_match(void) {
+     const uint64_t shared[] = { SHARED }, other[] = { OTHER }, both[] = { OTHER, SHARED };
+     char ver[8];
+@@ -199,6 +209,7 @@ int main(void) {
+     @autoreleasepool {
+         check_control_data();
+         check_lcid_set();
++        check_session_stop_forgets_identity();
+         check_match();
+         check_slot();
+         check_answer();

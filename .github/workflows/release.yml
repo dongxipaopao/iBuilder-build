@@ -1,0 +1,220 @@
+name: Release
+
+# The ONE path from a published GitHub release to the SideStore / AltStore source (apps.json, docs/BUILDING.md).
+#
+# Why the IPA is not built here: scripts/package-ipa.sh needs the prebuilt engine host and inputs that are not in this repository (docs/BUILDING.md), so the maintainer builds the IPA on a
+# Mac and uploads it to the release. This workflow then checks what was uploaded before anything points phones at it:
+#
+#   verify (macOS)  1. reads the release: exactly one .ipa asset and its <ipa>.sha256 asset; the sha256 must match the file downloaded here AND the digest GitHub computed for the asset;
+#                   2. runs the IPA verifier of the TAGGED tree (scripts/verify-ipa.sh <ipa> device, at the release's tag) on the downloaded IPA;
+#                   3. runs scripts/check-no-spawn.sh on the .app inside the IPA (the no-spawn promise, measured on the real bundle).
+#   source (Linux)  4. only if verify passed: scripts/update-source.py adds the version to apps.json (size and sha256 as verified, version / build / minimum iOS from the IPA's
+#                      Info.plist, date = the release's published_at, downloadURL = the asset's URL), validates the file, and opens a PULL REQUEST release/apps-json-<tag>.
+#                      If main is protected (no direct push), the change is reviewed and merged like any other; merging it is what publishes the update.
+#
+# Release assets:  <name>.ipa   <name>.ipa.sha256   (.github/workflows/build-ipa.yml builds and attaches both, then starts this workflow; scripts/release-local.sh leaves both in
+# dist/release/ for a release made by hand)
+#
+# Needs, once, in the repository settings: Actions > General > Workflow permissions > "Allow GitHub Actions to create and approve pull requests". Without it the branch is pushed and
+# the run prints the link to open the pull request by hand.
+# A pull request opened with the job's GITHUB_TOKEN does NOT trigger the pull_request workflows (a GitHub rule against recursive runs), so ci.yml does not start on it by itself and
+# the required checks stay "Expected". The PR touches apps.json only; to get the checks: close and reopen the PR (as a person), or run  gh workflow run ci.yml --ref release/apps-json-<tag>
+# and  gh workflow run pr-title.yml --ref release/apps-json-<tag>  (a workflow_dispatch run on that branch reports its checks on the PR's head commit).
+#
+# Pre-releases are verified but not listed in the source (it is what everybody who added it is offered); run this workflow by hand with the tag to list one.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to verify and list in apps.json (for example v1.0.0)"
+        required: true
+        type: string
+
+concurrency:
+  group: release-source
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  verify:
+    name: verify the IPA
+    # only app releases (v<version>): the engine-inputs-* pre-release holds build inputs (sidestore/engine-inputs.env), not an IPA
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'v')
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      ipa: ${{ steps.release.outputs.ipa }}
+      size: ${{ steps.release.outputs.size }}
+      sha256: ${{ steps.release.outputs.sha256 }}
+      url: ${{ steps.release.outputs.url }}
+      published: ${{ steps.release.outputs.published }}
+      prerelease: ${{ steps.release.outputs.prerelease }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Check the tag
+        run: |
+          [[ "$TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$ ]] || { echo "::error::the tag '$TAG' is not one this workflow accepts (letters, digits, . _ -)"; exit 1; }
+
+      # The tree the release was cut from: its scripts/verify-ipa.sh and scripts/check-no-spawn.sh are the reviewed verifiers.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Read the release and download its IPA
+        id: release
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$*"; exit 1; }
+          release="$RUNNER_TEMP/release.json"
+          gh api "repos/$REPO/releases/tags/$TAG" > "$release" || fail "no published release has the tag $TAG"
+          jq -e '.draft == false' "$release" > /dev/null || fail "the release $TAG is a draft"
+          [ "$(jq '[.assets[] | select(.name | endswith(".ipa"))] | length' "$release")" -eq 1 ] || fail "the release $TAG must have exactly one .ipa asset"
+          ipa="$(jq -r '.assets[] | select(.name | endswith(".ipa")) | .name' "$release")"
+          [[ "$ipa" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]{0,199}\.ipa$ ]] || fail "the asset name '$ipa' is not acceptable"
+          size="$(jq -r --arg n "$ipa" '.assets[] | select(.name == $n) | .size' "$release")"
+          digest="$(jq -r --arg n "$ipa" '.assets[] | select(.name == $n) | .digest // ""' "$release")"
+          url="$(jq -r --arg n "$ipa" '.assets[] | select(.name == $n) | .browser_download_url' "$release")"
+          published="$(jq -r '.published_at' "$release")"
+          prerelease="$(jq -r '.prerelease' "$release")"
+          [[ "$size" =~ ^[1-9][0-9]*$ ]] || fail "the asset size '$size' is not a number of bytes"
+          [[ "$published" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$ ]] || fail "published_at '$published' is not a UTC timestamp"
+          [[ "$url" == "https://github.com/$REPO/releases/download/"* ]] || fail "unexpected download URL '$url'"
+          [ "$(jq --arg n "$ipa.sha256" '[.assets[] | select(.name == $n)] | length' "$release")" -eq 1 ] || fail "the release $TAG has no asset named $ipa.sha256: upload the .sha256 the build script wrote next to the IPA"
+
+          dl="$RUNNER_TEMP/dl"; mkdir -p "$dl"
+          gh release download "$TAG" --repo "$REPO" --dir "$dl" --clobber --pattern "$ipa" --pattern "$ipa.sha256"
+
+          sha="$(awk 'NR == 1 { print tolower($1) }' "$dl/$ipa.sha256")"
+          named="$(awk 'NR == 1 { sub(/^\*/, "", $2); print $2 }' "$dl/$ipa.sha256")"
+          [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || fail "$ipa.sha256 does not start with a sha256 (64 hex digits)"
+          if [ -n "$named" ] && [ "$named" != "$ipa" ]; then fail "$ipa.sha256 is about '$named', not about '$ipa'"; fi
+          got="$(shasum -a 256 "$dl/$ipa" | awk '{ print $1 }')"
+          [ "$got" = "$sha" ] || fail "the downloaded $ipa has sha256 $got, but $ipa.sha256 says $sha"
+          if [ -n "$digest" ] && [ "$digest" != "sha256:$sha" ]; then fail "$ipa.sha256 says $sha, but GitHub computed $digest for $ipa"; fi
+          [ "$(stat -f %z "$dl/$ipa")" = "$size" ] || fail "the downloaded $ipa is not $size bytes"
+
+          {
+            echo "ipa=$ipa"; echo "size=$size"; echo "sha256=$sha"; echo "url=$url"; echo "published=$published"; echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+          echo "IPA=$dl/$ipa" >> "$GITHUB_ENV"
+          echo "release $TAG: $ipa, $size bytes, sha256 $sha (GitHub's digest: ${digest:-not reported})" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The IPA is signed with ldid, and codesign cannot read ldid's entitlements blob: without ldid,
+      # verify-ipa.sh falls back to codesign and reports the increased-memory-limit entitlement as missing.
+      - name: ldid (reads the IPA's entitlements)
+        run: brew install ldid
+
+      - name: scripts/verify-ipa.sh of the tag
+        run: |
+          set -uo pipefail
+          [ -f scripts/verify-ipa.sh ] || { echo "::error::the tag $TAG has no scripts/verify-ipa.sh"; exit 1; }
+          bash scripts/verify-ipa.sh "$IPA" device 2>&1 | tee "$RUNNER_TEMP/verify.txt"; rc=${PIPESTATUS[0]}
+          echo "### IPA verification: $(grep -c 'PASS' "$RUNNER_TEMP/verify.txt") PASS, $(grep -c 'FAIL' "$RUNNER_TEMP/verify.txt") FAIL" >> "$GITHUB_STEP_SUMMARY"
+          [ "$rc" -eq 0 ] || { echo "::error::scripts/verify-ipa.sh of the tag failed (exit $rc)"; exit 1; }
+
+      - name: scripts/check-no-spawn.sh on the app inside the IPA
+        run: |
+          set -euo pipefail
+          [ -f scripts/check-no-spawn.sh ] || { echo "::warning::the tag $TAG has no scripts/check-no-spawn.sh"; exit 0; }
+          app="$RUNNER_TEMP/app"; mkdir -p "$app"
+          unzip -q "$IPA" -d "$app"
+          bundles=("$app"/Payload/*.app)
+          [ -d "${bundles[0]}" ] || { echo "::error::no Payload/*.app in the IPA"; exit 1; }
+          scripts/check-no-spawn.sh "${bundles[0]}"
+
+  source:
+    name: list it in apps.json (pull request)
+    needs: verify
+    if: needs.verify.outputs.prerelease == 'false' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      BASE: ${{ github.event.repository.default_branch }}
+      IPA: ${{ needs.verify.outputs.ipa }}
+      SIZE: ${{ needs.verify.outputs.size }}
+      SHA256: ${{ needs.verify.outputs.sha256 }}
+      URL: ${{ needs.verify.outputs.url }}
+      PUBLISHED: ${{ needs.verify.outputs.published }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: true # the push below uses the job token; this job is the only one that has write access
+
+      - name: Update apps.json
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/releases/tags/$TAG" --jq '.body // ""' > "$RUNNER_TEMP/notes.txt"
+          # --update-permissions: the IPA (verified above) is the truth for its usage descriptions; AltStore refuses an install whose apps.json says otherwise
+          python3 -I scripts/update-source.py --file apps.json \
+            --tag "$TAG" --ipa "$IPA" --sha256 "$SHA256" --size "$SIZE" \
+            --from-url "$URL" --date "$PUBLISHED" --repo "$REPO" \
+            --notes-file "$RUNNER_TEMP/notes.txt" --update-permissions
+          python3 -I scripts/update-source.py --file apps.json --validate --require-versions
+
+      - name: Any change?
+        id: change
+        run: |
+          if git diff --quiet -- apps.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "apps.json on $BASE already lists $TAG as it is: nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff -- apps.json
+          fi
+
+      - name: Open the pull request
+        if: steps.change.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          branch="release/apps-json-$TAG"
+          title="chore(release): list $TAG in apps.json"   # the PR title rule (pr-title.yml): a Conventional Commits title of 72 characters at most
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch --create "$branch"
+          git add apps.json
+          git commit --message "$title" --message "Made by .github/workflows/release.yml from the release $TAG after its IPA passed scripts/verify-ipa.sh and the no-spawn check (size and sha256 as downloaded and verified, version and build from the IPA's Info.plist)."
+          git push --force origin "$branch"
+          body="$(cat <<EOF
+          Lists the IPA of the release [$TAG](https://github.com/$REPO/releases/tag/$TAG) in \`apps.json\`, the SideStore / AltStore source (docs/BUILDING.md).
+
+          * \`$IPA\`, $SIZE bytes, sha256 \`$SHA256\` (equal to \`$IPA.sha256\`, to the file the workflow downloaded and to the digest GitHub computed for the asset)
+          * verified on macOS by \`scripts/verify-ipa.sh\` of the tag and by \`scripts/check-no-spawn.sh\` on the bundle
+          * date $PUBLISHED; version, build and minimum iOS read from the Info.plist of the IPA by \`scripts/update-source.py\`
+
+          Merging publishes the update to everybody who added the source.
+          This PR was opened with the token of the workflow, so CI does not start by itself: close and reopen it, or run \`gh workflow run ci.yml --ref $branch\` and \`gh workflow run pr-title.yml --ref $branch\`.
+          EOF
+          )"
+          existing="$(gh pr list --repo "$REPO" --head "$branch" --base "$BASE" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --repo "$REPO" --title "$title" --body "$body"
+            echo "Updated pull request #$existing for $TAG." | tee -a "$GITHUB_STEP_SUMMARY"
+          elif pr_url="$(gh pr create --repo "$REPO" --base "$BASE" --head "$branch" --title "$title" --body "$body")"; then
+            echo "Opened $pr_url for $TAG." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::The branch $branch is pushed, but the pull request could not be created. Enable Settings > Actions > General > 'Allow GitHub Actions to create and approve pull requests', or open it by hand: https://github.com/$REPO/compare/$BASE...$branch?expand=1"
+            exit 1
+          fi

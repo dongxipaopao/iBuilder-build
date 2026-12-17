@@ -1,0 +1,28 @@
+diff --git a/dm/gfx/nvn/nvn_dirty.c b/dm/gfx/nvn/nvn_dirty.c
+index 9d71ba1..3fdba04 100644
+--- a/dm/gfx/nvn/nvn_dirty.c
++++ b/dm/gfx/nvn/nvn_dirty.c
+@@ -774,6 +774,10 @@ void nvn_dirty_teardown(void) {
+     atomic_store(&g_busy_red, 0);
+     atomic_store(&g_mp_begun, 0);
+     atomic_store(&g_mp_done, 0);
++    free(g_prot); g_prot = NULL; g_nprot = g_cprot = 0;   // the shared-page and overlap scratch lists (0568): a relaunched game in the same process starts without them
++    free(g_ov); g_ov = NULL; g_cov = 0;
++    atomic_store(&g_prot_begun, 0);
++    atomic_store(&g_prot_done, 0);
+     atomic_fetch_add(&g_range_epoch, 1);   // even again, a registry no cache entry was made against
+     pthread_mutex_unlock(&g_slot_mu);
+ }
+diff --git a/dm/gfx/nvn/nvn_teardown.inc b/dm/gfx/nvn/nvn_teardown.inc
+index 2fcbc48..db31707 100644
+--- a/dm/gfx/nvn/nvn_teardown.inc
++++ b/dm/gfx/nvn/nvn_teardown.inc
+@@ -732,7 +732,7 @@ void dm_gfx_teardown(void) { @autoreleasepool {
+     g_pso_fsfn = nil; g_pso_lmap = NULL; g_pso_fz = (pso_fz_desc){0};
+     g_ev = nil; g_ext_ev = nil;
+     g_read_ev = nil; g_read_v = 0;
+-    g_mdi_waits = 0; g_mdi_epoch = ~0ull; g_mdi_sub = 0; g_mdi_addr = 0; g_mdi_count = 0;   // the indirect-count multi-draw's last count (mdi_count)
++    g_mdi_waits = 0; g_mdi_epoch = ~0ull; g_mdi_sub = 0; g_mdi_addr = 0; g_mdi_count = 0; g_mdi_wr = ~0ull;   // the indirect-count multi-draw's last count (mdi_count)
+     for (int i = 0; i < DLSS_KEEP; i++) { g_dlss[i].sc = nil; g_dlss[i] = (dlss_scaler){0}; }
+     g_dlss_use = 0;
+     pthread_mutex_lock(&g_dlss_retire_mu);

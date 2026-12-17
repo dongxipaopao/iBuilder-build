@@ -1,0 +1,17 @@
+diff --git a/dm/gfx/nvn/nvn_teardown_decl.inc b/dm/gfx/nvn/nvn_teardown_decl.inc
+index 0ccf487..51b8a0e 100644
+--- a/dm/gfx/nvn/nvn_teardown_decl.inc
++++ b/dm/gfx/nvn/nvn_teardown_decl.inc
+@@ -25,9 +25,11 @@ static inline dispatch_group_t bg_group(void) {
+     dispatch_once(&g_bg_group_once, ^{ g_bg_group = dispatch_group_create(); });
+     return g_bg_group;
+ }
++// Each background task drains its own autoreleases (engine-patches/0532, seedds/nxnative de348580): the private utility queues and the global queues do not drain a worker's
++// temporaries at each work item's end, so a burst of pipeline builds kept every build's temporaries alive until the queue's thread went idle.
+ static inline void bg_async(dispatch_queue_t q, dispatch_block_t b) {
+     if (atomic_load(&g_gfx_teardown)) return;
+-    dispatch_group_async(bg_group(), q, ^{ if (!atomic_load(&g_gfx_teardown)) b(); });
++    dispatch_group_async(bg_group(), q, ^{ if (!atomic_load(&g_gfx_teardown)) { @autoreleasepool { b(); } } });
+ }
+ static id<MTLComputePipelineState> g_pair_cmp_ps[3];
+ static int g_pair_cmp_done;
