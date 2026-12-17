@@ -23,8 +23,8 @@ KIND="${2:-device}"
 # A Light build ships without the shader bridge on purpose: the four bridge claims are then stated,
 # not silently dropped.
 VARIANT="${3:-${VARIANT:-full}}"
-EXPECT_ID="dev.ibuilder.app"
-EXPECT_NAME="iBuilderNX"
+EXPECT_ID="dev.ibuilder.beta"
+EXPECT_NAME="iBuilderBeta"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/ibuildernx-verify.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 
