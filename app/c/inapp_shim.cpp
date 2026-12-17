@@ -466,8 +466,23 @@ int nxpocket_zsign_sign_memory_cancellable(const unsigned char *p12, int p12Leng
         return 1;
     }
     // No entitlements buffer with a profile means the profile's own go into the framework (probe 5C, DeviceSigner's .appProfile).
-    // Without a profile (e.g. LiveContainer), a framework carries no profile entitlements: leave m_bDylibEntitlements false.
-    asset.m_bDylibEntitlements = (entitlements == NULL || entitlementsLength <= 0) && !provData.empty() && !asset.m_strEntitleData.empty();
+    // Without a profile (LiveContainer guest: no embedded.mobileprovision), signing with an empty entitlements
+    // dict made iOS refuse the framework at dlopen ("code signature invalid") even though the certificate team
+    // matched the process. Synthesize the profile-style entitlements the stable path carries, from the
+    // certificate's own TeamId and the signing identifier, and write them into the dylib too.
+    if (provData.empty() && entitleData.empty() && !asset.m_strTeamId.empty()) {
+        asset.m_strEntitleData =
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+            "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+            "<plist version=\"1.0\">\n<dict>\n"
+            "\t<key>application-identifier</key>\n\t<string>" + asset.m_strTeamId + "." + identifier + "</string>\n"
+            "\t<key>com.apple.developer.team-identifier</key>\n\t<string>" + asset.m_strTeamId + "</string>\n"
+            "\t<key>get-task-allow</key>\n\t<true/>\n"
+            "</dict>\n</plist>\n";
+        asset.m_bDylibEntitlements = true;
+    } else {
+        asset.m_bDylibEntitlements = (entitlements == NULL || entitlementsLength <= 0) && !provData.empty() && !asset.m_strEntitleData.empty();
+    }
 
     const std::string framework(frameworkPath);
     const std::string binary = framework + "/" + executableName;
