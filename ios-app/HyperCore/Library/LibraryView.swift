@@ -44,6 +44,10 @@ struct LibraryView: View {
     @State private var copyChoice = false
     @State private var pickFolder = false
     @State private var pickPortage = false
+    // an encrypted portage archive waiting on its password (the picked URLs, kept for the retry)
+    @State private var portagePasswordURLs: [URL]?
+    @State private var portagePasswordText = ""
+    @State private var portagePasswordWrong = false
     @State private var folderSheet: FolderImportModel?
     @State private var howTo = false
     @Environment(\.scenePhase) private var scenePhase
@@ -156,18 +160,29 @@ struct LibraryView: View {
             if case .success(let url) = result { folderSheet = FolderImportModel(folder: url) }
         }
         // a homebrew port: the NSP and its switch/ folder picked together, or the whole-package
-        // zip/folder (System/SwitchImport.swift). .item, so folders are pickable beside files.
+        // archive (zip/rar)/folder (System/SwitchImport.swift). .item, so folders are pickable
+        // beside files. An encrypted archive asks for its password and the batch retries whole.
         .safeFileImporter(isPresented: $pickPortage, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result, !urls.isEmpty else { return }
-            Task { @MainActor in
-                shelf.notice = await SwitchImport.handleBatch(urls, register: { url in
-                    library.registerPicked(url)
-                }, showProgress: { line in
-                    shelf.notice = line
-                })
-                games.scan()
-                library.refresh()
+            importPortage(urls, password: "")
+        }
+        .alert("Mot de passe de l'archive", isPresented: Binding(
+            get: { portagePasswordURLs != nil },
+            set: { if !$0 { portagePasswordURLs = nil } }
+        )) {
+            SecureField("Mot de passe", text: $portagePasswordText)
+            Button("Continuer") {
+                if let urls = portagePasswordURLs {
+                    let password = portagePasswordText
+                    portagePasswordURLs = nil
+                    importPortage(urls, password: password)
+                }
             }
+            Button("Annuler", role: .cancel) { portagePasswordURLs = nil }
+        } message: {
+            Text(portagePasswordWrong
+                ? "Mot de passe incorrect, réessaie."
+                : "Cette archive est chiffrée. Entre le mot de passe pour continuer l'import.")
         }
         .onChange(of: library.games) { _, _ in
             Task { @MainActor in
@@ -179,6 +194,26 @@ struct LibraryView: View {
         }
         .sheet(item: $folderSheet) { model in
             FolderImportSheet(model: model).environmentObject(sources).environmentObject(library)
+        }
+    }
+
+    /// One portage batch (also the password retry): the outcome either lands as the notice, or
+    /// asks for the archive's password, keeping the picked URLs for the retry.
+    private func importPortage(_ urls: [URL], password: String) {
+        Task { @MainActor in
+            let outcome = await SwitchImport.handleBatch(urls, password: password, register: { url in
+                library.registerPicked(url)
+            }, showProgress: { line in
+                shelf.notice = line
+            })
+            shelf.notice = outcome.message
+            games.scan()
+            library.refresh()
+            if outcome.password != .none {
+                portagePasswordWrong = outcome.password == .wrong
+                portagePasswordText = ""
+                portagePasswordURLs = urls
+            }
         }
     }
 
