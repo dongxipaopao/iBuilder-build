@@ -10,7 +10,9 @@ import Foundation
 /// game's other files, and seeded on the player only where a file is absent (an overwrite
 /// install never replaces what the game or the player changed).
 ///
-/// The user imports the zip as it is — no unpacking by hand. Inside a zip (or folder), every
+/// The user imports the archive as it is — zip or rar, encrypted included, no unpacking by
+/// hand (a password is asked for when the archive needs one, and a wrong one can be retried).
+/// Inside an archive (or folder), every
 /// game container pairs with the `switch/` folder in the same directory, at any depth; a game
 /// with no `switch/` beside it imports as an ordinary NSP and says so. The copying is the Rust
 /// core's (`ibuilder_sdmc_*`, crates/ibuilder-mods `sdmc`): streamed, ZIP64 read, the space
@@ -36,6 +38,23 @@ enum SwitchImport {
     }
 
     struct ImportError: Error { let message: String }
+
+    /// Whether an import is waiting on the archive's password: the Rust core says so with the
+    /// `sdmc-password-needed` / `sdmc-password-wrong` sentinels, and the caller asks the user
+    /// and retries the whole batch with what they typed (nothing was written for the pair that
+    /// asked, and a retry redoes the rest idempotently).
+    enum PasswordState { case none, needed, wrong }
+
+    struct BatchOutcome {
+        let message: String
+        let password: PasswordState
+    }
+
+    static func passwordState(of message: String) -> PasswordState {
+        if message == "sdmc-password-needed" { return .needed }
+        if message == "sdmc-password-wrong" { return .wrong }
+        return .none
+    }
 
     static let gameKinds: Set<String> = ["nsp", "xci", "nsz", "xcz", "ibz", "nup"]
 
@@ -93,11 +112,13 @@ enum SwitchImport {
         return String(localized: "\(s.files) fichiers · \(size)")
     }
 
-    /// The pairs of a package (zip or folder): each game with the `switch/` beside it.
+    /// The pairs of a package (zip, rar or folder): each game with the `switch/` beside it.
     /// Blocking: off the main thread, the caller holds any security scope.
-    static func pairs(path: String) -> Result<[Pair], ImportError> {
+    static func pairs(path: String, password: String = "") -> Result<[Pair], ImportError> {
         var buf = [CChar](repeating: 0, count: 64 * 1024)
-        let rc = path.withCString { ibuilder_sdmc_pairs($0, &buf, Int32(buf.count)) }
+        let rc = path.withCString { p in
+            password.withCString { ibuilder_sdmc_pairs(p, $0, &buf, Int32(buf.count)) }
+        }
         let text = String(cString: buf)
         guard rc == 0 else {
             return .failure(ImportError(message: text.isEmpty ? Engine.lastError() : text))
@@ -115,11 +136,15 @@ enum SwitchImport {
     }
 
     /// The free space importing pair `index` needs at its peak (title id empty: gross).
-    static func needed(titleId: String, path: String, index: Int) -> Int64? {
+    static func needed(titleId: String, path: String, index: Int, password: String = "") -> Int64? {
         var buf = [CChar](repeating: 0, count: 512)
         let rc = Engine.documents.path.withCString { d in
             titleId.withCString { t in
-                path.withCString { ibuilder_sdmc_needed(d, t, $0, Int32(index), &buf, Int32(buf.count)) }
+                path.withCString { p in
+                    password.withCString {
+                        ibuilder_sdmc_needed(d, t, p, Int32(index), $0, &buf, Int32(buf.count))
+                    }
+                }
             }
         }
         guard rc >= 0 else { return nil }
@@ -128,16 +153,18 @@ enum SwitchImport {
 
     /// Imports pair `index`'s `switch/` tree for this game (-1: every pair's). Blocking.
     static func importFrom(
-        path: String, titleId: String, index: Int, progress: ProgressBox?
+        path: String, titleId: String, index: Int, password: String = "", progress: ProgressBox?
     ) -> Result<Report, ImportError> {
         var buf = [CChar](repeating: 0, count: 16 * 1024)
         let ctx = progress.map { Unmanaged.passUnretained($0).toOpaque() }
         let rc = Engine.documents.path.withCString { d in
             titleId.withCString { t in
-                path.withCString {
-                    ibuilder_sdmc_import(
-                        d, t, $0, Int32(index), Engine.freeBytes,
-                        progress == nil ? nil : progressCallback, ctx, &buf, Int32(buf.count))
+                path.withCString { p in
+                    password.withCString {
+                        ibuilder_sdmc_import(
+                            d, t, p, Int32(index), Engine.freeBytes, $0,
+                            progress == nil ? nil : progressCallback, ctx, &buf, Int32(buf.count))
+                    }
                 }
             }
         }
@@ -162,15 +189,17 @@ enum SwitchImport {
 
     /// Pair `index`'s game container(s) into `Documents/games/`, by file name. Blocking.
     static func extractGame(
-        path: String, index: Int, progress: ProgressBox?
+        path: String, index: Int, password: String = "", progress: ProgressBox?
     ) -> Result<[String], ImportError> {
         var buf = [CChar](repeating: 0, count: 16 * 1024)
         let ctx = progress.map { Unmanaged.passUnretained($0).toOpaque() }
         let rc = Engine.documents.path.withCString { d in
-            path.withCString {
-                ibuilder_sdmc_extract_game(
-                    d, $0, Int32(index), Engine.freeBytes,
-                    progress == nil ? nil : progressCallback, ctx, &buf, Int32(buf.count))
+            path.withCString { p in
+                password.withCString {
+                    ibuilder_sdmc_extract_game(
+                        d, p, Int32(index), Engine.freeBytes, $0,
+                        progress == nil ? nil : progressCallback, ctx, &buf, Int32(buf.count))
+                }
             }
         }
         let text = String(cString: buf)
@@ -199,6 +228,14 @@ enum SwitchImport {
     /// its numbers, shown as it is; anything else gets the localized frame.
     static func failureLine(_ message: String) -> String {
         if message.hasPrefix("空间不足") { return message }
+        switch passwordState(of: message) {
+        case .needed:
+            return String(localized: "Cette archive est chiffrée. Entre le mot de passe pour continuer l'import.")
+        case .wrong:
+            return String(localized: "Mot de passe incorrect, réessaie.")
+        case .none:
+            break
+        }
         return String(localized: "Import du dossier switch impossible : \(message)")
     }
 
@@ -230,52 +267,60 @@ enum SwitchImport {
         (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
     }
 
-    nonisolated private static func isZip(_ url: URL) -> Bool {
-        if url.pathExtension.lowercased() == "zip" { return true }
+    nonisolated private static func isArchive(_ url: URL) -> Bool {
+        let ext = url.pathExtension.lowercased()
+        if ext == "zip" || ext == "rar" { return true }
         guard let fh = try? FileHandle(forReadingFrom: url) else { return false }
         defer { try? fh.close() }
-        let head = (try? fh.read(upToCount: 4)) ?? Data()
-        return head == Data([0x50, 0x4B, 0x03, 0x04]) || head == Data([0x50, 0x4B, 0x05, 0x06])
+        let head = (try? fh.read(upToCount: 8)) ?? Data()
+        return head.starts(with: [0x50, 0x4B, 0x03, 0x04])
+            || head.starts(with: [0x50, 0x4B, 0x05, 0x06])
+            || head.starts(with: [0x52, 0x61, 0x72, 0x21, 0x1A, 0x07])
     }
 
-    /// The library's portage entry: a whole-package zip/folder (NSP + `switch/` in the same
+    /// The library's portage entry: a whole-package archive/folder (NSP + `switch/` in the same
     /// directory, at any depth), or the NSP and the `switch` folder picked together. Loose
     /// game files go through the ordinary registration (`register`, on the main actor, exactly
     /// as a single pick); each pair's game lands in `games/` and its `switch/` tree is
     /// imported for that game, or kept pending until the game is recognised. The space for the
-    /// whole batch is checked before anything is written. Returns the message to show;
-    /// `showProgress` receives the running percentage lines.
+    /// whole batch is checked before anything is written. Returns the message to show and
+    /// whether the archive's password is being asked for (the caller prompts and retries the
+    /// batch with it); `showProgress` receives the running percentage lines.
     @MainActor
     static func handleBatch(
         _ urls: [URL],
+        password: String = "",
         register: @escaping @MainActor (URL) -> Void,
         showProgress: @escaping @MainActor (String) -> Void
-    ) async -> String {
+    ) async -> BatchOutcome {
         await Task.detached(priority: .userInitiated) {
-            handleBatchOffMain(urls, register: register, showProgress: showProgress)
+            handleBatchOffMain(urls, password: password, register: register, showProgress: showProgress)
         }.value
     }
 
     nonisolated private static func handleBatchOffMain(
         _ urls: [URL],
+        password: String,
         register: @escaping @MainActor (URL) -> Void,
         showProgress: @escaping @MainActor (String) -> Void
-    ) -> String {
+    ) -> BatchOutcome {
         var scopes: [URL] = []
         for url in urls where url.startAccessingSecurityScopedResource() { scopes.append(url) }
         defer { scopes.forEach { $0.stopAccessingSecurityScopedResource() } }
 
         var gameFiles: [URL] = []
-        var sources: [URL] = []   // zips and folders that may hold pairs
+        var sources: [URL] = []   // archives and folders that may hold pairs
         for url in urls {
-            if isDirectory(url) || isZip(url) {
+            if isDirectory(url) || isArchive(url) {
                 sources.append(url)
             } else if gameKinds.contains(url.pathExtension.lowercased()) {
                 gameFiles.append(url)
             }
         }
         guard !gameFiles.isEmpty || !sources.isEmpty else {
-            return String(localized: "Rien à importer : choisis le NSP et le dossier switch ensemble, ou le zip du portage (NSP + switch/).")
+            return BatchOutcome(
+                message: String(localized: "Rien à importer : choisis le NSP et le dossier switch ensemble, ou l'archive du portage (zip/rar, NSP + switch/)."),
+                password: .none)
         }
 
         // the game picked beside a switch folder names the title id for switch-only pairs
@@ -289,24 +334,26 @@ enum SwitchImport {
         // every pair of every source, and the space the whole batch needs, before any write
         var planned: [(src: URL, pair: Pair)] = []
         var lines: [String] = []
+        var passwordState: PasswordState = .none
         for src in sources {
-            switch pairs(path: src.path) {
+            switch pairs(path: src.path, password: password) {
             case .success(let found) where !found.isEmpty:
                 planned.append(contentsOf: found.map { (src, $0) })
             case .success:
                 lines.append(String(localized: "\(src.lastPathComponent) : ni jeu ni dossier switch dedans, rien à importer."))
             case .failure(let e):
+                if passwordState == .none { passwordState = self.passwordState(of: e.message) }
                 lines.append(failureLine(e.message))
             }
         }
         var neededTotal: Int64 = 0
         for (src, pair) in planned {
             let tid = pair.game.flatMap { FolderScan.titleId(in: $0) }.map(baseId) ?? batchTid ?? ""
-            neededTotal += needed(titleId: tid, path: src.path, index: pair.index)
+            neededTotal += needed(titleId: tid, path: src.path, index: pair.index, password: password)
                 ?? (pair.switchBytes + pair.gameBytes)
         }
         if let refusal = spaceRefusal(needed: neededTotal) {
-            return refusal
+            return BatchOutcome(message: refusal, password: .none)
         }
 
         if !gameFiles.isEmpty {
@@ -325,10 +372,13 @@ enum SwitchImport {
             lines.append(String(localized: "Aucun dossier switch choisi : ajoute-le depuis la page du jeu, ou choisis le NSP et le dossier switch ensemble."))
         }
         for (src, pair) in planned {
-            lines.append(importPair(
-                src, pair: pair, batchTid: batchTid, batchKey: batchKey, showProgress: showProgress))
+            let (line, state) = importPair(
+                src, pair: pair, batchTid: batchTid, batchKey: batchKey,
+                password: password, showProgress: showProgress)
+            if passwordState == .none { passwordState = state }
+            lines.append(line)
         }
-        return lines.joined(separator: "\n")
+        return BatchOutcome(message: lines.joined(separator: "\n"), password: passwordState)
     }
 
     /// One pair: its game lands in `games/` and names the title id; its `switch/` tree is
@@ -336,8 +386,9 @@ enum SwitchImport {
     /// beside it is an ordinary import, and says so.
     nonisolated private static func importPair(
         _ src: URL, pair: Pair, batchTid: String?, batchKey: String?,
+        password: String,
         showProgress: @escaping @MainActor (String) -> Void
-    ) -> String {
+    ) -> (String, PasswordState) {
         var tid = batchTid
         var key = batchKey
         var gameLine: String?
@@ -345,21 +396,21 @@ enum SwitchImport {
             if key == nil { key = (game as NSString).deletingPathExtension }
             let box = ProgressBox(
                 label: String(localized: "Extraction du jeu…"), show: showProgress)
-            switch extractGame(path: src.path, index: pair.index, progress: box) {
+            switch extractGame(path: src.path, index: pair.index, password: password, progress: box) {
             case .success(let games):
                 for name in games where tid == nil {
                     tid = titleId(ofGameFile: Engine.gamesDir.appendingPathComponent(name))
                 }
                 gameLine = String(localized: "Jeu ajouté : \(games.joined(separator: ", ")).")
             case .failure(let e):
-                return failureLine(e.message)
+                return (failureLine(e.message), passwordState(of: e.message))
             }
         }
         guard pair.switchFiles > 0 else {
             // no switch/ beside this game: an ordinary NSP import, said plainly
             let name = pair.game ?? src.lastPathComponent
-            return [gameLine, String(localized: "\(name) : aucun dossier switch dans le même dossier, importé comme un NSP ordinaire. Si le portage a un dossier switch, ajoute-le depuis la page du jeu.")]
-                .compactMap { $0 }.joined(separator: "\n")
+            return ([gameLine, String(localized: "\(name) : aucun dossier switch dans le même dossier, importé comme un NSP ordinaire. Si le portage a un dossier switch, ajoute-le depuis la page du jeu.")]
+                .compactMap { $0 }.joined(separator: "\n"), .none)
         }
         if tid == nil, let id = FolderScan.titleId(in: src.lastPathComponent) {
             tid = baseId(id)
@@ -367,24 +418,25 @@ enum SwitchImport {
         if let tid {
             let box = ProgressBox(
                 label: String(localized: "Import du dossier switch…"), show: showProgress)
-            switch importFrom(path: src.path, titleId: tid, index: pair.index, progress: box) {
+            switch importFrom(path: src.path, titleId: tid, index: pair.index, password: password, progress: box) {
             case .success(let r):
                 RunJournal.app("switch : \(r.files) fichier(s) importés pour \(tid) depuis \(src.lastPathComponent)")
                 let size = ByteCountFormatter.string(fromByteCount: r.bytes, countStyle: .file)
                 let line = String(localized: "switch importé : \(r.files) fichier(s) (\(size)) dans sdmc/switch. Le jeu les lit comme sdmc:/switch/… ; l'export IPA les emporte.")
-                return [gameLine, line].compactMap { $0 }.joined(separator: "\n")
+                return ([gameLine, line].compactMap { $0 }.joined(separator: "\n"), .none)
             case .failure(let e):
-                return [gameLine, failureLine(e.message)].compactMap { $0 }.joined(separator: "\n")
+                return ([gameLine, failureLine(e.message)].compactMap { $0 }.joined(separator: "\n"),
+                        passwordState(of: e.message))
             }
         }
         // the game is not recognised yet: keep the package, attach its switch tree later
         let name = key ?? src.deletingPathExtension().lastPathComponent
         if stashPending(src, key: name, pairIndex: pair.index) {
-            return [gameLine, String(localized: "Le jeu est ajouté, mais son identifiant est encore inconnu : le dossier switch est gardé et sera attaché dès que le jeu sera reconnu (après l'import ou le build). Tu peux aussi l'ajouter depuis la page du jeu.")]
-                .compactMap { $0 }.joined(separator: "\n")
+            return ([gameLine, String(localized: "Le jeu est ajouté, mais son identifiant est encore inconnu : le dossier switch est gardé et sera attaché dès que le jeu sera reconnu (après l'import ou le build). Tu peux aussi l'ajouter depuis la page du jeu.")]
+                .compactMap { $0 }.joined(separator: "\n"), .none)
         }
-        return [gameLine, String(localized: "Import du dossier switch impossible : le jeu n'est pas encore reconnu, ajoute le dossier switch depuis la page du jeu.")]
-            .compactMap { $0 }.joined(separator: "\n")
+        return ([gameLine, String(localized: "Import du dossier switch impossible : le jeu n'est pas encore reconnu, ajoute le dossier switch depuis la page du jeu.")]
+            .compactMap { $0 }.joined(separator: "\n"), .none)
     }
 
     // MARK: - Pending switch/ trees (the game not recognised yet)
