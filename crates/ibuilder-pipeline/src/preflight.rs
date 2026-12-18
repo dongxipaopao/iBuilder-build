@@ -82,9 +82,8 @@ pub fn check(exe_dir: &Path, modules: &[String], game_tsv: Option<&str>) -> Vec<
                 fatal: true,
                 code: "aarch32",
                 text: format!(
-                    "this game's code is a 32-bit (AArch32) program (main.npdm: Is64BitInstruction = 0, address space type {space}{id}); the rewriter and the engine's host handle AArch64 only, and Apple's A-series cores \
-                     cannot run 32-bit ARM code at all. If this package also carries an update, that update was probably left out and only the base game was read: import the update as a file of its own \
-                     (a newer build of the same title may be 64-bit); otherwise this title cannot be built here"
+                    "这个游戏是 32 位（AArch32）程序（main.npdm: Is64BitInstruction = 0，地址空间类型 {space}{id}），稳定版只支持 64 位，无法构建。请改用 iBuilderBeta 导入构建（Beta 支持 32 位）；\
+                     如果这个包还带更新包，可能只读到了本体：先单独导入更新包（新版本可能已是 64 位）再试"
                 ),
             });
         return out; // nothing after this is meaningful for a 32-bit program
@@ -122,19 +121,19 @@ pub fn check(exe_dir: &Path, modules: &[String], game_tsv: Option<&str>) -> Vec<
 /// A sentence for a rewriter failure whose text is a known low-level signature, or `None`.
 pub fn rewrite_hint(error: &str) -> Option<&'static str> {
     let e = error.trim();
-    if e.starts_with("KeyError:") {
+    if e.starts_with("KeyError:") || e.contains(": KeyError:") {
         return Some(
-            "the module's unwind table (eh_frame_hdr) is not in the form the rewriter reads: it is not a standard 64-bit module of a supported build (a 32-bit program, a damaged file, or an unsupported build)",
+            "模块的展开表（eh_frame_hdr）不是稳定版能读的标准 64 位格式：多半是 32 位程序（移植版常见，如马车世界/NFS 移植版），也可能是文件损坏或不支持的版本。32 位请改用 iBuilderBeta 导入构建（Beta 支持 32 位）",
         );
     }
     if e.contains("== b'MOD0'") {
         return Some(
-            "the module has no MOD0 header where it says it does: the file is damaged or is not an NSO of a supported system version",
+            "模块在应有 MOD0 头的位置没有 MOD0：文件已损坏，或不是受支持系统版本的 NSO",
         );
     }
     if e.contains("not an NSO or NRO") {
         return Some(
-            "a module of the ExeFS is not an NSO: the extraction may be damaged; extract the game again",
+            "ExeFS 里有模块不是 NSO：提取可能已损坏，请重新提取游戏",
         );
     }
     None
@@ -217,9 +216,9 @@ mod tests {
         assert_eq!(f.len(), 1);
         assert!(f[0].fatal && f[0].code == "aarch32");
         assert!(
-            f[0].text.contains("32-bit (AArch32)")
+            f[0].text.contains("32 位") && f[0].text.contains("iBuilderBeta")
                 && f[0].text.contains("b5c39b5b7c62a88ec25fa897858c874e")
-                && f[0].text.contains("update"),
+                && f[0].text.contains("更新包"),
             "{}",
             f[0].text
         );
@@ -266,7 +265,7 @@ mod tests {
         assert!(
             rewrite_hint("KeyError: 2")
                 .unwrap()
-                .contains("unwind table")
+                .contains("iBuilderBeta")
         );
         assert!(
             rewrite_hint("assert IMG[m0:m0 + 4] == b'MOD0'")
@@ -276,7 +275,7 @@ mod tests {
         assert!(
             rewrite_hint("main: not an NSO or NRO (magic b'\\x00')")
                 .unwrap()
-                .contains("extract the game again")
+                .contains("重新提取")
         );
         assert_eq!(
             rewrite_hint("no padding word for a hop from 0x1 to 0x2"),
