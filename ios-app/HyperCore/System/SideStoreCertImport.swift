@@ -209,17 +209,19 @@ final class SideStoreCertImport: ObservableObject {
     /// standalone install, where it answers with empty defaults — 0.3.54 treated its mere presence
     /// as LiveContainer and sent the standalone one-tap button to look for an LC certificate.
     nonisolated static var runsInLiveContainer: Bool {
-        if ProcessInfo.processInfo.environment.keys.contains(where: { $0.hasPrefix("LC_") }) { return true }
-        if NSClassFromString("LCSharedUtils") != nil || NSClassFromString("LCBootstrap") != nil { return true }
-        if let bid = Bundle.main.bundleIdentifier, let team = SigningInspector.current.teamIdentifier,
-           bid.hasSuffix("." + team) { return true }
-        return false
+        // Only LC_* environment variables: class presence can be linked into a standalone
+        // install, and SideStore/AltStore standalone installs also rewrite the bundle id
+        // with a ".<TEAMID>" suffix, so neither proves an LC guest (0.3.55 standalone
+        // one-tap wrongly went looking for an LC certificate).
+        ProcessInfo.processInfo.environment.keys.contains(where: { $0.hasPrefix("LC_") })
     }
 
     /// The one-tap button: LiveContainer certificate when one is actually there or the app truly
     /// runs as an LC guest; otherwise (standalone install) the SideStore export request.
     func oneTapImport() {
-        if Self.liveContainerCertificate() != nil || Self.runsInLiveContainer {
+        // An actual LC certificate is the only proof: without one, always SideStore,
+        // so a standalone install can never be sent to look inside LiveContainer.
+        if Self.liveContainerCertificate() != nil {
             importFromLiveContainer(automatic: false)
         } else {
             openSideStore()
