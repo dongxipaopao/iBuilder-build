@@ -88,7 +88,7 @@ impl fmt::Display for Error {
             Error::Sign { file, why } => write!(f, "signature de {file} : {why}"),
             Error::Space { need, free } => write!(
                 f,
-                "espace insuffisant : l'export demande environ {need} octets, {free} sont libres"
+                "空间不足：导出需要约 {need} 字节，可用 {free} 字节"
             ),
             Error::Cancelled => f.write_str("export annulé"),
         }
