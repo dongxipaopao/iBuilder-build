@@ -269,7 +269,7 @@ impl fmt::Display for Error {
                 "{n}: ExeFS vide (section entièrement en zéros) — ce titre ne fournit son ExeFS \
                  que dans sa mise à jour ; extraire avec extract_with_update (base + update)"
             ),
-            Error::NoRomFs(n) => write!(f, "{n}: aucune section RomFS lisible"),
+            Error::NoRomFs(n) => write!(f, "{n}：没有可读的 RomFS 段（移植版小 NSP 无 RomFS 属正常，数据在 switch 文件夹）"),
             Error::Unsupported(what) => write!(f, "non pris en charge: {what}"),
             Error::UnsupportedSkipLayerHash {
                 nca,
