@@ -327,9 +327,15 @@ final class SideStoreCertImport: ObservableObject {
             return true
         }
         // The stores put the password in as it is, not percent-encoded: one holding a "%41" must not be decoded.
-        if !Self.isValidPKCS12(parsed.p12, passphrase: parsed.passphrase), parsed.rawPassphrase != parsed.passphrase,
-           Self.isValidPKCS12(parsed.p12, passphrase: parsed.rawPassphrase) {
-            parsed.passphrase = parsed.rawPassphrase
+        // An empty passphrase is also tried: a store with no password may still substitute a
+        // placeholder, while the export itself opens with "" (SideStore's usual case).
+        if !Self.isValidPKCS12(parsed.p12, passphrase: parsed.passphrase) {
+            for candidate in [parsed.rawPassphrase, ""] where candidate != parsed.passphrase {
+                if Self.isValidPKCS12(parsed.p12, passphrase: candidate) {
+                    parsed.passphrase = candidate
+                    break
+                }
+            }
         }
         guard Self.isValidPKCS12(parsed.p12, passphrase: parsed.passphrase) else {
             Self.onAutoImportLog?("\(store) 1 tap : certificat invalide ou mot de passe incorrect")
