@@ -21,6 +21,10 @@ struct BuildView: View {
     @State private var activeTab: BuildTab = .builds
     @State private var copyChoice = false
     @State private var pickFolder = false
+    @State private var pickPortage = false
+    @State private var portagePasswordURLs: [URL]?
+    @State private var portagePasswordText = ""
+    @State private var portagePasswordWrong = false
     @State private var folderSheet: FolderImportModel?
     @State private var howTo = false
     @State private var showLog = false
@@ -47,6 +51,10 @@ struct BuildView: View {
             VStack(alignment: .leading, spacing: 18) {
                 header(local: all.count - downloading.count - cloudOnly.count, cloud: downloading.count + cloudOnly.count)
                 segmentedSwitcher(cloudCount: cloudOnly.count)
+                if let notice = shelf.notice {
+                    Text(notice).font(Theme.body(12)).foregroundStyle(Theme.muted).frame(maxWidth: .infinity, alignment: .leading)
+                        .onTapGesture { shelf.notice = nil }
+                }
 
                 if activeTab == .builds {
                     buildsContent(all: all, ready: ready, downloading: downloading, current: current)
@@ -82,6 +90,30 @@ struct BuildView: View {
         }
         .fileImporter(isPresented: $pickFolder, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result { folderSheet = FolderImportModel(folder: url) }
+        }
+        // a homebrew port from the Build tab too (same entry as the Library): whole-package
+        // archive (zip/rar)/folder or NSP + switch/ together, progress and errors via the notice
+        .safeFileImporter(isPresented: $pickPortage, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result, !urls.isEmpty else { return }
+            importPortage(urls, password: "")
+        }
+        .alert("Mot de passe de l'archive", isPresented: Binding(
+            get: { portagePasswordURLs != nil },
+            set: { if !$0 { portagePasswordURLs = nil } }
+        )) {
+            SecureField("Mot de passe", text: $portagePasswordText)
+            Button("Continuer") {
+                if let urls = portagePasswordURLs {
+                    let password = portagePasswordText
+                    portagePasswordURLs = nil
+                    importPortage(urls, password: password)
+                }
+            }
+            Button("Annuler", role: .cancel) { portagePasswordURLs = nil }
+        } message: {
+            Text(portagePasswordWrong
+                ? "Mot de passe incorrect, réessaie."
+                : "Cette archive est chiffrée. Entre le mot de passe pour continuer l'import.")
         }
         .sheet(item: $folderSheet) { model in FolderImportSheet(model: model).environmentObject(sources).environmentObject(library) }
         .sheet(isPresented: $showLog) { BuildLogSheet().environmentObject(chain) }
@@ -144,6 +176,7 @@ struct BuildView: View {
             }
             Menu {
                 Button { addFile() } label: { Label("Ajouter un fichier de jeu", systemImage: "doc.badge.plus") }
+                Button { pickPortage = true } label: { Label("Ajouter un portage (NSP + dossier switch)…", systemImage: "sdcard") }
                 if ImportMode.copyOnly {
                     Button { howTo = true } label: { Label("Dossier indisponible avec cette signature : dépose dans Fichiers", systemImage: "folder.badge.questionmark") }
                 } else {
@@ -619,10 +652,36 @@ struct BuildView: View {
 
     private func presentPicker() {
         PickerPresenter.shared.present { url in
+            // a zip/rar picked here is a homebrew port package, not a game file: route it to the
+            // portage import (progress/errors shown) instead of silently registering nothing
+            if ["zip", "rar"].contains(url.pathExtension.lowercased()) {
+                importPortage([url], password: "")
+                return
+            }
             library.registerPicked(url)
             games.scan()
             library.refresh()
         } onCancel: { }
+    }
+
+    /// One portage batch (also the password retry), mirroring the Library entry.
+    private func importPortage(_ urls: [URL], password: String) {
+        shelf.notice = String(localized: "Import du portage en cours…")
+        Task { @MainActor in
+            let outcome = await SwitchImport.handleBatch(urls, password: password, register: { url in
+                library.registerPicked(url)
+            }, showProgress: { line in
+                shelf.notice = line
+            })
+            shelf.notice = outcome.message
+            games.scan()
+            library.refresh()
+            if outcome.password != .none {
+                portagePasswordWrong = outcome.password == .wrong
+                portagePasswordText = ""
+                portagePasswordURLs = urls
+            }
+        }
     }
 
     private func importCard(_ st: DownloadState) -> some View {
