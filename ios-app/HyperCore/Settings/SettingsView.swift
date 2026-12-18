@@ -242,7 +242,7 @@ struct SettingsView: View {
                                 }
                                 .buttonStyle(.plain)
                                 Button {
-                                    if SideStoreCertImport.runsInLiveContainer {
+                                    if SideStoreCertImport.runsInLiveContainer || SideStoreCertImport.liveContainerCertificate() != nil {
                                         sideStoreCert.importFromLiveContainer(automatic: false)
                                     } else {
                                         sideStoreCert.openSideStore()
