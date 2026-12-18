@@ -58,8 +58,10 @@ struct HyperCoreApp: App {
         // $HOME/Documents, and the shim guessing Documents found no
         // gameapp.config there (chain rc=2, "engine could not start").
         setenv("IBUILDER_DOCS_ROOT", Engine.documents.path, 1)
-        // Homebrew ports: small NSP with no RomFS, data in sdmc:/switch — build must not refuse.
-        setenv("HC_VFS_ALLOW_NO_ROMFS", "1", 1)
+        // NOTE: no global HC_VFS_ALLOW_NO_ROMFS here. That let delta/sparse
+        // bases (Super Impossible Road) slip through with an empty RomFS and
+        // crash the build; the core now allows only a program NCA with no
+        // RomFS section at all (a homebrew port).
         LaunchBreadcrumb.mark("init")
         if Self.isTVPlayerLaunch {
             LaunchBreadcrumb.mark("tv-gate-pending")
