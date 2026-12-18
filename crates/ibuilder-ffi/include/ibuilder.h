@@ -544,6 +544,32 @@ int ibuilder_mods_delete(const char *docs, const char *title_id, const char *mod
 int ibuilder_mods_import(const char *docs, const char *title_id, const char *path, char *report, int cap);
 int ibuilder_mods_rebuild_needed(const char *docs, const char *title_id);
 
+/* ---- the SD card of a homebrew port (crates/ibuilder-mods, `sdmc`): a small NSP plus a switch/ folder for the SD root.
+ * The store is <docs>/games/<TITLE ID>/sdmc/switch/...; the chain sets DM_SDCARD to <docs>/games/<TITLE ID>/sdmc, where the
+ * host mounts nn::fs::MountSdCard, so the game reads sdmc:/switch/... from there. An IPA export carries the folder with the
+ * game's files and the player's seeding never overwrites a file already there. title_id is 16 hex digits.
+ *
+ * A package (a .zip as it is, ZIP64 included, or a folder) pairs every game container with the switch/ folder in the same
+ * directory, at any depth. Extraction streams (a package is several GiB); the space needed is checked against free_bytes
+ * (-1: unknown) before the first byte is written, and progress(done, total, ctx) reports bytes landed from the calling
+ * thread. All of these block: run them on a worker thread.
+ *
+ * ibuilder_sdmc_pairs        One line per pair: "pair TAB index TAB dir TAB game name (empty: none) TAB switch files TAB
+ *                            switch bytes TAB game bytes". 0, or IBUILDER_E_IO and the reason in report.
+ * ibuilder_sdmc_needed       The free space importing pair index needs at its peak, decimal text in buf (title_id may be
+ *                            empty: the switch tree counts gross). Returns the length the whole text needs.
+ * ibuilder_sdmc_extract_game Pair index's game container(s) into <docs>/games/: 0 and one "game TAB name" line each.
+ * ibuilder_sdmc_import       Pair index's switch/ tree for this game (-1: every pair's): 0 and "files TAB n" /
+ *                            "bytes TAB n" / "game TAB name" / "note TAB text" lines in report, or IBUILDER_E_IO and the
+ *                            reason in report (in Chinese when the space is short).
+ * ibuilder_sdmc_summary      "files TAB bytes" of the game's sdmc/switch/. Returns the length the whole text needs. */
+typedef void (*ibuilder_sdmc_progress)(uint64_t done, uint64_t total, void *ctx);
+int ibuilder_sdmc_pairs(const char *path, char *report, int cap);
+int ibuilder_sdmc_needed(const char *docs, const char *title_id, const char *path, int index, char *buf, int cap);
+int ibuilder_sdmc_extract_game(const char *docs, const char *path, int index, int64_t free_bytes, ibuilder_sdmc_progress progress, void *ctx, char *report, int cap);
+int ibuilder_sdmc_import(const char *docs, const char *title_id, const char *path, int index, int64_t free_bytes, ibuilder_sdmc_progress progress, void *ctx, char *report, int cap);
+int ibuilder_sdmc_summary(const char *docs, const char *title_id, char *buf, int cap);
+
 /* ---- the engine host's over-the-air update (docs/HOST-OTA.md) ----
  * The host (host-prebuilt.dylib) can be replaced by a signed .ibhost pack WITHOUT a new IPA, as long as nothing the app produces or reads changes: the pack's shader chain id must be the
  * one this app's stage 3 produces, its ABI and the symbols the app resolves must match, and the app build must be inside its range.  NO key is pinned in the library: a pack (IBHOST02) carries
