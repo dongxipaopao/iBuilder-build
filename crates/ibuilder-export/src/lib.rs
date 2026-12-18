@@ -830,7 +830,7 @@ fn audit_tvos_export(names: &[String]) -> Vec<String> {
         .into_iter()
         .map(|file| {
             format!(
-                "audit tvOS : {file} est absent de l'IPA exportée ; l'export continue, mais l'écran d'accueil de la TV peut ne pas montrer l'icône ou le Top Shelf du jeu"
+                "tvOS 检查：导出的 IPA 缺少 {file}；导出继续，但电视主屏可能不显示游戏图标或 Top Shelf"
             )
         })
         .collect()
@@ -853,12 +853,12 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
             Ok(p)
         } else {
             Err(Error::Missing(format!(
-                "{what} est absent ({}) : construisez le jeu, puis exportez-le",
+                "{what}缺失（{}）：请先构建游戏，再导出",
                 p.display()
             )))
         }
     };
-    let src_info_path = need(req.app_bundle.join("Info.plist"), "l'Info.plist de l'app")?;
+    let src_info_path = need(req.app_bundle.join("Info.plist"), "应用的 Info.plist")?;
     let src_info = read_plist(&src_info_path)?;
     let exe_name = src_info
         .get("CFBundleExecutable")
@@ -1294,13 +1294,34 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
     let mut shader_rows: Option<usize> = None;
     let pack_rel;
     if req.include_shaders {
-        let pack = need(
-            req.shader_pack.to_path_buf(),
-            "la bibliothèque de shaders du jeu",
-        )?;
+        // A game whose build found no shader (homebrew port: data in sdmc:/switch, empty RomFS)
+        // has a `<tid>.none` marker beside the pack folder and no library. That is a finished
+        // build, not a missing one: export it with an empty pack (manifest stays `present`,
+        // so the player does not ask for a .shaders.tar that will never exist).
+        let pack_path = req.shader_pack.to_path_buf();
+        let none_marker = {
+            let mut m = pack_path.as_os_str().to_owned();
+            m.push(".none");
+            PathBuf::from(m)
+        };
+        let no_shaders = !pack_path.is_dir() && none_marker.is_file();
+        let pack = if no_shaders {
+            warnings.push("该游戏构建未生成着色器库（移植版数据在 switch 文件夹）：导出不带着色器库，画面效果以真机为准".into());
+            pack_path
+        } else {
+            need(pack_path, "游戏的着色器库")?
+        };
         pack_rel = pack_relative(&pack, docs)?;
         let mut pack_files = 0usize;
-        for (rel, path, md) in walk(&pack)? {
+        if no_shaders {
+            add_bytes(
+                &mut entries,
+                format!("{g}pack/no-shaders.txt"),
+                b"build found no shaders (homebrew port); no shader library\n".to_vec(),
+            );
+            pack_files = 1;
+        }
+        for (rel, path, md) in if pack.is_dir() { walk(&pack)? } else { Vec::new() } {
             sizes.shaders += md.len();
             if is_shader_table(&rel, &md) {
                 sizes.shader_tables += md.len();
@@ -1316,7 +1337,7 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
         }
         if pack_files == 0 {
             return Err(Error::Missing(format!(
-                "la bibliothèque de shaders {} est vide : construisez le jeu",
+                "着色器库 {} 为空：请先构建游戏",
                 pack.display()
             )));
         }
@@ -1353,13 +1374,13 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
                 });
             }
         }
-        warnings.push("export sans les shaders : la bibliothèque de shaders n'est pas dans l'IPA ; l'app exportée a besoin du fichier <identifiant>.shaders.tar fait par iBuilderNX (Fichiers › Sur mon iPhone › cette app) avant de jouer".into());
+        warnings.push("不带着色器导出：IPA 里没有着色器库；导出的应用游玩前需要 iBuilder 生成的 <标识>.shaders.tar 文件（文件 › 我的 iPhone › 本应用）".into());
     }
 
     // -- the game's files
     let img = need(
         docs.join("extract").join("RomFS.img"),
-        "les fichiers du jeu (extract/RomFS.img)",
+        "游戏文件（extract/RomFS.img）",
     )?;
     let img_md = fs::metadata(&img).map_err(io_err("RomFS.img"))?;
     let mut magic = [0u8; 8];
