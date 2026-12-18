@@ -578,6 +578,7 @@ private struct PlayerGameBarOverlay: View {
     @State private var liveShaders = "pause"
     @State private var gameRumble = true
     @State private var touchFeedback = true
+    @State private var hideVirtualPad = UserDefaults.standard.bool(forKey: GameScreenController.hideVirtualPadKey)
     @State private var padLayout = 0
     @State private var offeredLayouts: [Int] = []
     @State private var activePreset = ""
@@ -970,6 +971,30 @@ private struct PlayerGameBarOverlay: View {
             .tint(Theme.accent)
         }
         .overlay(focusRing(for: .touchFeedback))
+
+        Divider().overlay(Theme.line)
+
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("隐藏虚拟按键")
+                    .font(Theme.body(13, .semibold))
+                    .foregroundStyle(Theme.text)
+                Text("连蓝牙手柄时自动隐藏，断开恢复")
+                    .font(Theme.body(11))
+                    .foregroundStyle(Theme.muted)
+            }
+            Spacer()
+            Toggle("", isOn: Binding(
+                get: { hideVirtualPad },
+                set: { on in
+                    hideVirtualPad = on
+                    UserDefaults.standard.set(on, forKey: GameScreenController.hideVirtualPadKey)
+                    NotificationCenter.default.post(name: Notification.Name("hyperCoreHideVirtualPadChanged"), object: nil)
+                }
+            ))
+            .labelsHidden()
+            .tint(Theme.accent)
+        }
 
         Divider().overlay(Theme.line)
 
