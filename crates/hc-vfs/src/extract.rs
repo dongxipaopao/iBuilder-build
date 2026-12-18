@@ -3303,7 +3303,7 @@ pub fn extract_to_with(
             // Homebrew port: no RomFS in the NSP, data in sdmc:/switch. Empty RomFS.img.
             fs::write(out_dir.join(ROMFS_IMG), [])?;
             report.romfs = Some(Written { name: ROMFS_IMG.into(), bytes: 0 });
-            opts.say("extract: 移植版无 RomFS，已写空 RomFS.img，数据走 sdmc:/switch".into());
+            opts.say("extract: 移植版无 RomFS，已写空 RomFS.img，数据走 sdmc:/switch");
         }
         Some(facts) if opts.skip_romfs => {
             opts.say(format!(
