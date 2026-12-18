@@ -30,5 +30,12 @@ serde_json = { version = "1", optional = true }
 # Same crates, same features as ibuilder-shadersplit (pure Rust: miniz_oxide).
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 crc32fast = "1"
+# a homebrew port's package also arrives as .rar (src/sdmc.rs): the UnRAR library itself, C++,
+# streamed entry by entry, password included -- there is no pure-Rust RAR reader worth the risk.
+unrar = "0.5"
+# WinZip AES members of an encrypted zip (src/zip.rs): AES-CTR + PBKDF2/HMAC-SHA1, streamed.
+aes = "0.9"
+sha1 = "0.11"
 
 [dev-dependencies]
+crc32fast = "1"
