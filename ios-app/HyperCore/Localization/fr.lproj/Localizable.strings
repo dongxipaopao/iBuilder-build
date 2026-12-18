@@ -1501,6 +1501,7 @@
 "Cette app ne peut pas les traduire elle-même. Le fichier « %@.shaders.tar » est dans iBuilderNX : Fichiers › Sur mon %@ › iBuilderNX › Exports › %@. Importe-le ici, ou dépose-le dans Fichiers › Sur mon %@ › cette app." = "Cette app ne peut pas les traduire elle-même. Le fichier « %@.shaders.tar » est dans iBuilderNX : Fichiers › Sur mon %@ › iBuilderNX › Exports › %@. Importe-le ici, ou dépose-le dans Fichiers › Sur mon %@ › cette app.";
 
 /* Settings/EnginePublishers.swift */
+"Cette archive est chiffrée. Entre le mot de passe pour continuer l'import." = "Cette archive est chiffrée. Entre le mot de passe pour continuer l'import.";
 "Cette empreinte commence ou finit comme celle de « %@ » sans être la même. C'est typique d'une clé fabriquée pour ressembler à une autre quand on ne regarde que les extrémités : compare l'empreinte ENTIÈRE." = "Cette empreinte commence ou finit comme celle de « %@ » sans être la même. C'est typique d'une clé fabriquée pour ressembler à une autre quand on ne regarde que les extrémités : compare l'empreinte ENTIÈRE.";
 
 /* Build/BuildView.swift */
@@ -3544,6 +3545,8 @@
 "Mot de passe (enregistré : laisser vide pour le garder)" = "Mot de passe (enregistré : laisser vide pour le garder)";
 
 /* Player/PlayerSheets.swift */
+"Mot de passe de l'archive" = "Mot de passe de l'archive";
+"Mot de passe incorrect, réessaie." = "Mot de passe incorrect, réessaie.";
 "Moteur" = "Moteur";
 
 /* Settings/EngineHostCard.swift */
@@ -4110,7 +4113,7 @@
 "Preuves memoryless" = "Preuves memoryless";
 
 /* Library/ShaderPrepViews.swift */
-"Pour les portages maison : le dossier switch/ de la carte SD, lu par le jeu comme sdmc:/switch/… Importe le dossier switch, le dossier qui le contient, ou le zip du portage." = "Pour les portages maison : le dossier switch/ de la carte SD, lu par le jeu comme sdmc:/switch/… Importe le dossier switch, le dossier qui le contient, ou le zip du portage.";
+"Pour les portages maison : le dossier switch/ de la carte SD, lu par le jeu comme sdmc:/switch/… Importe le dossier switch, le dossier qui le contient, ou l'archive du portage (zip/rar)." = "Pour les portages maison : le dossier switch/ de la carte SD, lu par le jeu comme sdmc:/switch/… Importe le dossier switch, le dossier qui le contient, ou l'archive du portage (zip/rar).";
 "Priorité" = "Priorité";
 
 /* Library/FlagDoctorCard.swift */
@@ -6439,7 +6442,7 @@
 "voir le log" = "voir le log";
 
 /* Library/GameSheet.swift */
-"Rien à importer : choisis le NSP et le dossier switch ensemble, ou le zip du portage (NSP + switch/)." = "Rien à importer : choisis le NSP et le dossier switch ensemble, ou le zip du portage (NSP + switch/).";
+"Rien à importer : choisis le NSP et le dossier switch ensemble, ou l'archive du portage (zip/rar, NSP + switch/)." = "Rien à importer : choisis le NSP et le dossier switch ensemble, ou l'archive du portage (zip/rar, NSP + switch/).";
 "voir les logs" = "voir les logs";
 
 /* Settings/MemorylessCard.swift */
