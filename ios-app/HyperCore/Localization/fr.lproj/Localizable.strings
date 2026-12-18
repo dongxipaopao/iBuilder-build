@@ -6791,3 +6791,4 @@
 "Réponse %@ illisible ou certificat vide." = "Réponse %@ illisible ou certificat vide.";
 "URL %@ invalide." = "URL %@ invalide.";
 "Certificat refusé : équipe %@, pas celle de l'app (%@). Une autre app a répondu à la place de %@ ; le certificat actuel est conservé." = "Certificat refusé : équipe %@, pas celle de l'app (%@). Une autre app a répondu à la place de %@ ; le certificat actuel est conservé.";
+"Import du portage en cours…" = "Import du portage en cours…";
