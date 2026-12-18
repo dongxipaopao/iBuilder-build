@@ -26,6 +26,10 @@ struct GameSheet: View {
     @State private var showMods = false
     @State private var pickingSaveImport = false
     @State private var pickingSwitch = false
+    // an encrypted archive waiting on its password (the picked URLs, kept for the retry)
+    @State private var switchPasswordURLs: [URL]?
+    @State private var switchPasswordText = ""
+    @State private var switchPasswordWrong = false
     @State private var switchLine = String(localized: "aucun")
     @State private var showGuide = false
     @State private var guideLine = String(localized: "vide")
@@ -237,57 +241,31 @@ struct GameSheet: View {
                 guard !chain.running else {
                     feedback = (String(localized: "Un build ou un jeu tourne : importe quand il est fini."), false); return
                 }
-                let tid = id
-                Task.detached(priority: .userInitiated) {
-                    var lines: [String] = []
-                    var ok = true
-                    // the space for every picked package, checked before the first byte
-                    var neededTotal: Int64 = 0
-                    var scopedURLs: [URL] = []
-                    for url in urls where url.startAccessingSecurityScopedResource() {
-                        scopedURLs.append(url)
-                    }
-                    defer { scopedURLs.forEach { $0.stopAccessingSecurityScopedResource() } }
-                    for url in urls {
-                        if case .success(let found) = SwitchImport.pairs(path: url.path) {
-                            for pair in found where pair.switchFiles > 0 {
-                                neededTotal += SwitchImport.needed(
-                                    titleId: tid, path: url.path, index: pair.index)
-                                    ?? pair.switchBytes
-                            }
-                        }
-                    }
-                    if let refusal = SwitchImport.spaceRefusal(needed: neededTotal) {
-                        await MainActor.run { feedback = (refusal, false) }
-                        return
-                    }
-                    for url in urls {
-                        let box = SwitchImport.ProgressBox(
-                            label: String(localized: "Import du dossier switch…")) { line in
-                            feedback = (line, true)
-                        }
-                        switch SwitchImport.importFrom(
-                            path: url.path, titleId: tid, index: -1, progress: box) {
-                        case .success(let r):
-                            let size = ByteCountFormatter.string(fromByteCount: r.bytes, countStyle: .file)
-                            lines.append(String(localized: "switch importé : \(r.files) fichier(s) (\(size)) dans sdmc/switch. Le jeu les lit comme sdmc:/switch/… ; l'export IPA les emporte."))
-                        case .failure(let e):
-                            ok = false
-                            lines.append(SwitchImport.failureLine(e.message))
-                        }
-                    }
-                    let message = lines.joined(separator: "\n")
-                    await MainActor.run {
-                        feedback = (message, ok)
-                        reload()
-                    }
-                }
+                importSwitch(urls, password: "")
             case .failure(let err):
                 let nsErr = err as NSError
                 if nsErr.domain != NSCocoaErrorDomain || nsErr.code != NSUserCancelledError {
                     feedback = (err.localizedDescription, false)
                 }
             }
+        }
+        .alert("Mot de passe de l'archive", isPresented: Binding(
+            get: { switchPasswordURLs != nil },
+            set: { if !$0 { switchPasswordURLs = nil } }
+        )) {
+            SecureField("Mot de passe", text: $switchPasswordText)
+            Button("Continuer") {
+                if let urls = switchPasswordURLs {
+                    let password = switchPasswordText
+                    switchPasswordURLs = nil
+                    importSwitch(urls, password: password)
+                }
+            }
+            Button("Annuler", role: .cancel) { switchPasswordURLs = nil }
+        } message: {
+            Text(switchPasswordWrong
+                ? "Mot de passe incorrect, réessaie."
+                : "Cette archive est chiffrée. Entre le mot de passe pour continuer l'import.")
         }
         .sheet(isPresented: $showMods, onDismiss: { reload() }) {
             ModsSheet(name: item.name, titleId: id, built: item.state == .built) {
@@ -728,7 +706,7 @@ struct GameSheet: View {
                 // sdmc:/switch/... and travels with an IPA export (System/SwitchImport.swift)
                 Button { pickingSwitch = true } label: {
                     ListRow(title: "Dossier switch (sdmc)…", value: switchLine, symbol: "sdcard",
-                            caption: "Pour les portages maison : le dossier switch/ de la carte SD, lu par le jeu comme sdmc:/switch/… Importe le dossier switch, le dossier qui le contient, ou le zip du portage.")
+                            caption: "Pour les portages maison : le dossier switch/ de la carte SD, lu par le jeu comme sdmc:/switch/… Importe le dossier switch, le dossier qui le contient, ou l'archive du portage (zip/rar).")
                 }
                 .buttonStyle(.plain).accessibilityIdentifier("game-switch")
                 Hairline()
@@ -1317,6 +1295,72 @@ struct GameSheet: View {
             }
         }
         return total
+    }
+
+    /// The switch/ import from the game page (also the password retry): every picked package's
+    /// switch tree for this game, the space checked before the first byte. An encrypted archive
+    /// asks for its password and the import retries whole with it.
+    private func importSwitch(_ urls: [URL], password: String) {
+        let tid = id
+        Task.detached(priority: .userInitiated) {
+            var lines: [String] = []
+            var ok = true
+            var passwordState: SwitchImport.PasswordState = .none
+            var scopedURLs: [URL] = []
+            for url in urls where url.startAccessingSecurityScopedResource() {
+                scopedURLs.append(url)
+            }
+            defer { scopedURLs.forEach { $0.stopAccessingSecurityScopedResource() } }
+            // the space for every picked package, checked before the first byte
+            var neededTotal: Int64 = 0
+            for url in urls {
+                switch SwitchImport.pairs(path: url.path, password: password) {
+                case .success(let found):
+                    for pair in found where pair.switchFiles > 0 {
+                        neededTotal += SwitchImport.needed(
+                            titleId: tid, path: url.path, index: pair.index, password: password)
+                            ?? pair.switchBytes
+                    }
+                case .failure(let e):
+                    if passwordState == .none {
+                        passwordState = SwitchImport.passwordState(of: e.message)
+                    }
+                }
+            }
+            if passwordState == .none, let refusal = SwitchImport.spaceRefusal(needed: neededTotal) {
+                await MainActor.run { feedback = (refusal, false) }
+                return
+            }
+            for url in urls {
+                let box = SwitchImport.ProgressBox(
+                    label: String(localized: "Import du dossier switch…")) { line in
+                    feedback = (line, true)
+                }
+                switch SwitchImport.importFrom(
+                    path: url.path, titleId: tid, index: -1, password: password, progress: box) {
+                case .success(let r):
+                    let size = ByteCountFormatter.string(fromByteCount: r.bytes, countStyle: .file)
+                    lines.append(String(localized: "switch importé : \(r.files) fichier(s) (\(size)) dans sdmc/switch. Le jeu les lit comme sdmc:/switch/… ; l'export IPA les emporte."))
+                case .failure(let e):
+                    ok = false
+                    if passwordState == .none {
+                        passwordState = SwitchImport.passwordState(of: e.message)
+                    }
+                    lines.append(SwitchImport.failureLine(e.message))
+                }
+            }
+            let message = lines.joined(separator: "\n")
+            let state = passwordState
+            await MainActor.run {
+                feedback = (message, ok)
+                reload()
+                if state != .none {
+                    switchPasswordWrong = state == .wrong
+                    switchPasswordText = ""
+                    switchPasswordURLs = urls
+                }
+            }
+        }
     }
 
     private func openRemoteBackups() {
