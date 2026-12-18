@@ -100,10 +100,20 @@ final class GameScreenController: GCEventViewController {
     /// The guide overlay is up over the game: the touch pad is hidden (a hidden view drops its tracked touches, none stays pressed under
     /// the overlay) and comes back as it was. Nothing else is paused.
     func setGuideUp(_ up: Bool) {
-        pad?.isHidden = up
         guideUp = up
+        updatePadVisibility()
     }
     private var guideUp = false
+
+    /// Virtual touch pad visibility on phone/iPad: hidden while a Bluetooth hardware controller
+    /// (Xbox/PlayStation/Switch, extendedGamepad) is connected -- it plays directly with the same
+    /// mapping as on TV -- or when the user hid it manually (overlay Manette toggle, persisted).
+    /// Disconnecting the controller brings the touch pad back. TV/external-display cover unchanged.
+    static let hideVirtualPadKey = "hideVirtualPadManual"
+    func updatePadVisibility() {
+        let manual = UserDefaults.standard.bool(forKey: Self.hideVirtualPadKey)
+        pad?.isHidden = guideUp || (!DeviceCompat.isTV && (manual || Self.hardwareController()))
+    }
 
     /// `-debugPlayer`: no game, a test picture and (with `-debugTV`) a button that plays the external display.
     static let debugPlayer = ProcessInfo.processInfo.arguments.contains("-debugPlayer")
@@ -133,8 +143,9 @@ final class GameScreenController: GCEventViewController {
             self?.view.setNeedsLayout(); self?.tvView?.setNeedsLayout()
         })
         // a hardware controller coming or going changes what the phone shows while the picture is on a TV
-        observers.append(nc.addObserver(forName: .GCControllerDidConnect, object: nil, queue: .main) { [weak self] _ in self?.updateTvCover() })
-        observers.append(nc.addObserver(forName: .GCControllerDidDisconnect, object: nil, queue: .main) { [weak self] _ in self?.updateTvCover() })
+        observers.append(nc.addObserver(forName: .GCControllerDidConnect, object: nil, queue: .main) { [weak self] _ in self?.updateTvCover(); self?.updatePadVisibility() })
+        observers.append(nc.addObserver(forName: .GCControllerDidDisconnect, object: nil, queue: .main) { [weak self] _ in self?.updateTvCover(); self?.updatePadVisibility() })
+        observers.append(nc.addObserver(forName: Notification.Name("hyperCoreHideVirtualPadChanged"), object: nil, queue: .main) { [weak self] _ in self?.updatePadVisibility() })
         // the system may reset the audio session after an interruption: set again when the app becomes active
         observers.append(nc.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in GameAudioSession.configure() })
         observers.append(nc.addObserver(forName: .hyperCoreCounterModeChanged, object: nil, queue: .main) { [weak self] _ in self?.hideNativeFpsLabel() })
@@ -231,7 +242,7 @@ final class GameScreenController: GCEventViewController {
         padTimer?.invalidate(); padTimer = nil
         let pad = Unmanaged<UIView>.fromOpaque(raw).takeRetainedValue()
         self.pad = pad
-        pad.isHidden = guideUp
+        updatePadVisibility()
         if game.superview == view {
             view.insertSubview(pad, aboveSubview: game)
         } else {
