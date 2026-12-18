@@ -218,7 +218,28 @@ enum Engine {
         text { ibuilder_mem_line(documents.path, $0, $1) }
     }
 
-    static var freeBytes: Int64 { ibuilder_free_bytes(documents.path) }
+    /// Real available space: the Rust statvfs/important-usage read under-reports inside
+    /// LiveContainer (5.98 GB shown vs 77.5 GB actually available on device), so also ask
+    /// Foundation for the volume capacities (important usage includes purgeable space iOS
+    /// clears on demand, which is what Settings shows) and take the largest answer.
+    static var freeBytes: Int64 {
+        var best = ibuilder_free_bytes(documents.path)
+        let roots = [documents, URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)]
+        for root in roots {
+            if !DeviceCompat.isTV,
+               let v = (try? root.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage {
+                best = max(best, v)
+            }
+            if let v = (try? root.resourceValues(forKeys: [.volumeAvailableCapacityKey]))?.volumeAvailableCapacity {
+                best = max(best, Int64(v))
+            }
+            if let attrs = try? fm.attributesOfFileSystem(forPath: root.path),
+               let v = attrs[.systemFreeSize] as? Int64 {
+                best = max(best, v)
+            }
+        }
+        return best
+    }
 
     // MARK: - HyperExperimentalFlags (per game, owned by the Rust core)
 
