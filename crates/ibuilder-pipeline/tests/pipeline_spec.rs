@@ -371,7 +371,12 @@ fn a_profile_that_names_its_title_gets_a_per_game_folder() {
         fx.env.get("DM_TEMP"),
         Some(want.join("temp").to_string_lossy().into_owned())
     );
-    assert!(want.join("save").is_dir() && want.join("temp").is_dir());
+    // the SD card a homebrew port mounts (sdmc:/switch/...): per game, beside the save
+    assert_eq!(
+        fx.env.get("DM_SDCARD"),
+        Some(want.join("sdmc").to_string_lossy().into_owned())
+    );
+    assert!(want.join("save").is_dir() && want.join("temp").is_dir() && want.join("sdmc").is_dir());
     assert!(fx.log.contains("DM_SAVE="));
 }
 
@@ -1542,15 +1547,17 @@ fn the_alias_region_from_the_address_space() {
     assert_eq!(set_alias_size(&fx.ctx), Some(48 * G as i128));
     assert_eq!(fx.env.get("DM_ALIAS_SIZE"), Some(format!("{:#x}", 48 * G)));
     // tvOS host does not expand from DM_ALIAS_SIZE alone: profile.tsv and DM_PROF_ overrides carry the grown alias/reserve
-    assert_eq!(fx.env.get("DM_PROF_MEM_ALIAS"), Some(format!("{:#x}", 48 * G)));
+    assert_eq!(
+        fx.env.get("DM_PROF_MEM_ALIAS"),
+        Some(format!("{:#x}", 48 * G))
+    );
     assert_eq!(
         fx.env.get("DM_PROF_MEM_RESERVE"),
         Some("0xc28000000".to_string())
     );
     let profile = fs::read_to_string(fx.p("profile.tsv")).unwrap();
     assert!(
-        profile.contains("mem_alias\t0xc00000000")
-            && profile.contains("mem_reserve\t0xc28000000"),
+        profile.contains("mem_alias\t0xc00000000") && profile.contains("mem_reserve\t0xc28000000"),
         "{profile}"
     );
     fx.log.clear();
