@@ -40,6 +40,17 @@ int gameapp_gpu_bc_textures(void);
 int gameapp_identity_status(size_t *p12Len);
 int gameapp_identity_store_bytes(const uint8_t *p12, size_t len, const char *passphrase);
 
+/* The certificate inside a .p12, read the way the signer reads it (OpenSSL + legacy provider,
+ * app/c/inapp_shim.cpp): SideStore's export carries no MAC and iOS's SecPKCS12Import refuses it
+ * (errSecDecode), so certificate checks must go through this, not Security alone (0.3.57: the
+ * standalone one-tap SideStore import rejected every such export as "invalid or wrong password",
+ * while the LiveContainer path, which only refuses an explicitly wrong password, worked).
+ * Returns 0 and writes the leaf DER; 1 wrong password; 2 unreadable; 3 no certificate/key;
+ * 4 der buffer too small. */
+int nxpocket_p12_certificate(const unsigned char *p12, int p12Length, const char *passphrase,
+                             unsigned char *der, int derCapacity, int *derLength,
+                             char *error, int errorLength);
+
 /* The game's CAMetalLayer, before the boot; and the whole chain the way the shim runs it itself
  * (options, callbacks, in-process boot).  The Swift app prefers ibuilder_run_chain with its own
  * options; these are for the player path, which needs the shim's boot bookkeeping. */
