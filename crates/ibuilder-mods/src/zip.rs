@@ -1,8 +1,10 @@
-//! A small, read-only .zip reader for the mods importer: the central directory, stored (0) and deflate (8) members, CRC-32 verified.
+//! A small, read-only .zip reader: the central directory, stored (0) and deflate (8) members, CRC-32 verified, ZIP64 included.
 //!
-//! What a mod archive is: a few hundred files written by Windows or macOS tools. Not supported, and said instead of guessed: ZIP64 (a member or an archive
-//! over 4 GiB), encrypted members, other compression methods. A member's name is taken as it is stored (UTF-8 when its flag says so, else the ASCII range as
-//! it is and `_` beyond: mod trees are ASCII); the caller refuses paths that leave the archive.
+//! A mod archive is a few hundred files; a homebrew port's package is one zip of several GiB (an NSP plus its `switch/` tree), so ZIP64 is read
+//! (the 64-bit end-of-central-directory and the 0x0001 extra field) and everything streams: the directory is parsed entry by entry and a member is
+//! extracted through a fixed buffer, never held whole. Not supported, and said instead of guessed: encrypted members, other compression methods.
+//! A member's name is taken as it is stored (UTF-8 when its flag says so, else the ASCII range as it is and `_` beyond); the caller refuses paths
+//! that leave the archive.
 
 use flate2::read::DeflateDecoder;
 use std::fs::File;
@@ -31,6 +33,18 @@ fn u16le(b: &[u8], i: usize) -> u16 {
 fn u32le(b: &[u8], i: usize) -> u32 {
     u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]])
 }
+fn u64le(b: &[u8], i: usize) -> u64 {
+    u64::from_le_bytes([
+        b[i],
+        b[i + 1],
+        b[i + 2],
+        b[i + 3],
+        b[i + 4],
+        b[i + 5],
+        b[i + 6],
+        b[i + 7],
+    ])
+}
 fn bad(msg: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, msg.to_string())
 }
@@ -53,48 +67,92 @@ impl Zip {
             .ok_or_else(|| {
                 bad("ce fichier n'est pas une archive zip (fin de répertoire introuvable)")
             })?;
-        let count = u16le(&tail, eocd + 10) as usize;
-        let cd_size = u32le(&tail, eocd + 12) as u64;
-        let cd_off = u32le(&tail, eocd + 16) as u64;
+        let mut count = u16le(&tail, eocd + 10) as u64;
+        let mut cd_size = u32le(&tail, eocd + 12) as u64;
+        let mut cd_off = u32le(&tail, eocd + 16) as u64;
         if count == 0xFFFF || cd_size == 0xFFFF_FFFF || cd_off == 0xFFFF_FFFF {
-            return Err(bad(
-                "archive zip64 (plus de 4 Gio ou 65 535 fichiers) : non prise en charge, utilise un dossier",
-            ));
-        }
-        if cd_off.checked_add(cd_size).is_none_or(|e| e > len) || cd_size > 64 << 20 {
-            return Err(bad("répertoire de l'archive zip illisible"));
-        }
-        file.seek(SeekFrom::Start(cd_off))?;
-        let mut cd = vec![0u8; cd_size as usize];
-        file.read_exact(&mut cd)?;
-        let mut members = Vec::with_capacity(count);
-        let mut p = 0usize;
-        for _ in 0..count {
-            if p + 46 > cd.len() || cd[p..p + 4] != [0x50, 0x4b, 0x01, 0x02] {
-                return Err(bad("répertoire de l'archive zip abîmé"));
+            // ZIP64: the locator sits in the 20 bytes before the end record, the 64-bit end
+            // record it points at carries the real count and directory place
+            if eocd < 20 || tail[eocd - 20..eocd - 16] != [0x50, 0x4b, 0x06, 0x07] {
+                return Err(bad("archive zip64 illisible (localisateur introuvable)"));
             }
-            let flags = u16le(&cd, p + 8);
-            let method = u16le(&cd, p + 10);
-            let crc = u32le(&cd, p + 16);
-            let csize = u32le(&cd, p + 20) as u64;
-            let size = u32le(&cd, p + 24) as u64;
-            let (nl, el, cl) = (
-                u16le(&cd, p + 28) as usize,
-                u16le(&cd, p + 30) as usize,
-                u16le(&cd, p + 32) as usize,
-            );
-            let local = u32le(&cd, p + 42) as u64;
-            if p + 46 + nl + el + cl > cd.len() {
-                return Err(bad("répertoire de l'archive zip abîmé"));
-            }
-            if csize == 0xFFFF_FFFF || size == 0xFFFF_FFFF || local == 0xFFFF_FFFF {
+            let at = u64le(&tail, eocd - 20 + 8);
+            if at.checked_add(56).is_none_or(|e| e > len) {
                 return Err(bad(
-                    "archive zip64 : non prise en charge, utilise un dossier",
+                    "archive zip64 illisible (fin de répertoire hors du fichier)",
                 ));
             }
-            let raw = &cd[p + 46..p + 46 + nl];
+            file.seek(SeekFrom::Start(at))?;
+            let mut rec = [0u8; 56];
+            file.read_exact(&mut rec)?;
+            if rec[..4] != [0x50, 0x4b, 0x06, 0x06] {
+                return Err(bad("archive zip64 illisible (fin de répertoire abîmée)"));
+            }
+            count = u64le(&rec, 32);
+            cd_size = u64le(&rec, 40);
+            cd_off = u64le(&rec, 48);
+        }
+        if cd_off.checked_add(cd_size).is_none_or(|e| e > len) || count > 4_000_000 {
+            return Err(bad("répertoire de l'archive zip illisible"));
+        }
+        // the directory, entry by entry: a package of several GiB can hold a directory of tens
+        // of megabytes, and none of it needs to be in memory at once
+        file.seek(SeekFrom::Start(cd_off))?;
+        let mut members = Vec::with_capacity(count.min(65_536) as usize);
+        let mut left = cd_size;
+        for _ in 0..count {
+            if left < 46 {
+                return Err(bad("répertoire de l'archive zip abîmé"));
+            }
+            let mut h = [0u8; 46];
+            file.read_exact(&mut h)?;
+            if h[..4] != [0x50, 0x4b, 0x01, 0x02] {
+                return Err(bad("répertoire de l'archive zip abîmé"));
+            }
+            let flags = u16le(&h, 8);
+            let method = u16le(&h, 10);
+            let crc = u32le(&h, 16);
+            let mut csize = u32le(&h, 20) as u64;
+            let mut size = u32le(&h, 24) as u64;
+            let (nl, el, cl) = (
+                u16le(&h, 28) as usize,
+                u16le(&h, 30) as usize,
+                u16le(&h, 32) as usize,
+            );
+            let mut local = u32le(&h, 42) as u64;
+            if (46 + nl + el + cl) as u64 > left {
+                return Err(bad("répertoire de l'archive zip abîmé"));
+            }
+            let mut raw = vec![0u8; nl];
+            file.read_exact(&mut raw)?;
+            let mut extra = vec![0u8; el];
+            file.read_exact(&mut extra)?;
+            if cl > 0 {
+                file.seek(SeekFrom::Current(cl as i64))?;
+            }
+            left -= (46 + nl + el + cl) as u64;
+            // the ZIP64 extra field (0x0001): the 64-bit values, in order, of whichever of
+            // size / compressed size / local offset the 32-bit fields left at 0xFFFFFFFF
+            let mut p = 0usize;
+            while p + 4 <= extra.len() {
+                let (tag, n) = (u16le(&extra, p), u16le(&extra, p + 2) as usize);
+                let body = &extra[p + 4..(p + 4 + n).min(extra.len())];
+                if tag == 0x0001 {
+                    let mut q = 0usize;
+                    for slot in [&mut size, &mut csize, &mut local] {
+                        if *slot == 0xFFFF_FFFF {
+                            if q + 8 > body.len() {
+                                return Err(bad("archive zip64 illisible (champ 0x0001 court)"));
+                            }
+                            *slot = u64le(body, q);
+                            q += 8;
+                        }
+                    }
+                }
+                p += 4 + n;
+            }
             let name = if flags & 0x800 != 0 {
-                String::from_utf8_lossy(raw).into_owned()
+                String::from_utf8_lossy(&raw).into_owned()
             } else {
                 raw.iter()
                     .map(|&b| if b < 0x80 { b as char } else { '_' })
@@ -109,7 +167,6 @@ impl Zip {
                 local,
                 encrypted: flags & 1 != 0,
             });
-            p += 46 + nl + el + cl;
         }
         Ok(Zip { file, members })
     }
@@ -137,7 +194,7 @@ impl Zip {
         let src = (&mut self.file).take(m.csize);
         let mut crc = crc32fast::Hasher::new();
         let mut written = 0u64;
-        let mut buf = vec![0u8; 256 * 1024];
+        let mut buf = vec![0u8; 1024 * 1024];
         let mut rd: Box<dyn Read + '_> = if m.method == 0 {
             Box::new(src)
         } else {
