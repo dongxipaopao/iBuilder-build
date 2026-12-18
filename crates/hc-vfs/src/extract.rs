@@ -1906,7 +1906,13 @@ fn choose_program<'a>(
     }
     let (position, _) = best.ok_or(Error::NoProgram)?;
     candidates[position].chosen = true;
-    if !candidates[position].complete && !opts.allow_no_romfs && !std::env::var("HC_VFS_ALLOW_NO_ROMFS").is_ok_and(|v| v == "1") {
+    // Only a program NCA with NO RomFS section at all is a homebrew port
+    // (data in sdmc:/switch). A delta/sparse/unreadable RomFS section must
+    // still refuse here: letting it through wrote an empty RomFS.img and
+    // crashed later stages (Super Impossible Road regression).
+    let genuine_no_romfs = facts[position].is_none()
+        && src.ncas[source[position]].h.romfs_section().is_none();
+    if !candidates[position].complete && !genuine_no_romfs {
         return Err(Error::Unsupported(format!(
             "{}: 唯一程序 NCA 没有自包含 RomFS（delta、sparse 或无法读取）——此标题的镜像在更新包中：请用 base + update 提取。移植版小 NSP 无 RomFS 属正常，数据在 switch 文件夹，请通过添加移植版导入后构建",
             src.ncas[source[position]].r.name
@@ -3301,8 +3307,21 @@ pub fn extract_to_with(
     match &facts {
         None => {
             // Homebrew port: no RomFS in the NSP, data in sdmc:/switch. Empty RomFS.img.
-            fs::write(out_dir.join(ROMFS_IMG), [])?;
-            report.romfs = Some(Written { name: ROMFS_IMG.into(), bytes: 0 });
+            // Valid empty DMROMFS1 (root entry only), never a 0-byte file:
+            // downstream readers must not choke on it.
+            let mut img = Vec::with_capacity(56);
+            img.extend_from_slice(b"DMROMFS1");
+            img.extend_from_slice(&32u64.to_le_bytes());
+            img.extend_from_slice(&24u64.to_le_bytes());
+            img.extend_from_slice(&1u64.to_le_bytes());
+            img.extend_from_slice(&1u64.to_le_bytes());
+            img.extend_from_slice(&0u64.to_le_bytes());
+            img.extend_from_slice(&0u32.to_le_bytes());
+            img.extend_from_slice(&0u16.to_le_bytes());
+            img.push(0);
+            img.push(0);
+            fs::write(out_dir.join(ROMFS_IMG), &img)?;
+            report.romfs = Some(Written { name: ROMFS_IMG.into(), bytes: img.len() as u64 });
             opts.say("extract: 移植版无 RomFS，已写空 RomFS.img，数据走 sdmc:/switch");
         }
         Some(facts) if opts.skip_romfs => {
