@@ -202,9 +202,18 @@ final class SideStoreCertImport: ObservableObject {
 
     // MARK: - LiveContainer
 
-    /// Whether this app runs as a LiveContainer guest (LiveContainer sets `LC_HOME_PATH` and its classes live in the process).
+    /// Whether this app runs as a LiveContainer guest. Several independent signals, any one is enough:
+    /// LiveContainer sets `LC_*` environment variables and its classes live in the process, it adds
+    /// `+[NSUserDefaults lcSharedDefaults]`, and in JIT-less mode it rewrites the guest bundle id to
+    /// `<original>.<TEAMID>` (seen on device: `dev.ibuilder.app.4D66P5K7ZN`). The env/class check alone
+    /// missed on the stable build, sending the one-tap button to SideStore inside LiveContainer.
     nonisolated static var runsInLiveContainer: Bool {
-        getenv("LC_HOME_PATH") != nil || NSClassFromString("LCSharedUtils") != nil
+        if ProcessInfo.processInfo.environment.keys.contains(where: { $0.hasPrefix("LC_") }) { return true }
+        if NSClassFromString("LCSharedUtils") != nil || NSClassFromString("LCBootstrap") != nil { return true }
+        if classMethodReturnsObject(UserDefaults.self, NSSelectorFromString("lcSharedDefaults")) { return true }
+        if let bid = Bundle.main.bundleIdentifier, let team = SigningInspector.current.teamIdentifier,
+           bid.hasSuffix("." + team) { return true }
+        return false
     }
 
     /// The certificate LiveContainer signs with in JIT-less mode (the one the user imported into LiveContainer), read from
@@ -222,7 +231,8 @@ final class SideStoreCertImport: ObservableObject {
     }
 
     nonisolated static func liveContainerCertificate() -> (p12: Data, passphrase: String)? {
-        guard runsInLiveContainer else { return nil }
+        // No runsInLiveContainer guard: if lcSharedDefaults answers with a certificate, that is proof enough,
+        // and a missed detection must not block the import (the 0.3.53 failure).
         var data: Data?
         var pass: String?
         let shared = NSSelectorFromString("lcSharedDefaults")
