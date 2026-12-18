@@ -138,6 +138,7 @@ enum GameLayerRegistry {
         if retainedLayer !== layer {
             Unmanaged.passRetained(layer)
             retainedLayer = layer
+        }
         if !retainedLayers.contains(where: { $0 === layer }) {
             retainedLayers.append(layer)
         }

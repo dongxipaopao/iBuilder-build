@@ -482,16 +482,6 @@ fn short_bundle_name(name: &str) -> String {
         .to_string()
 }
 
-/// The Info.plist of the player: the app's, with its own identity. `target_tvos`: the player is a standard tvOS package
-/// (sideloaded on the TV or loaded by TVContainer), so the platform keys are the TV's, not the phone's.
-fn player_info_plist(
-    src: &Value,
-    id: &str,
-    name: &str,
-    tid: &str,
-    icon_files: &[String],
-    target_tvos: bool,
-) -> Value {
 /// What LiveContainer adds to the app it installed (this one, when iBuilderNX is its guest). `LCAppInfo.plist` names the guest's data folder: an IPA that
 /// carried it would open in iBuilderNX's own Documents, over its games.
 fn is_live_container_file(rel: &str) -> bool {
@@ -502,8 +492,16 @@ fn is_live_container_file(rel: &str) -> bool {
     ) || base.ends_with("_LiveContainerPatchBackUp")
 }
 
-/// The Info.plist of the player: the app's, with its own identity.
-fn player_info_plist(src: &Value, id: &str, name: &str, tid: &str, icons: bool) -> Value {
+/// The Info.plist of the player: the app's, with its own identity. `target_tvos`: the player is a standard tvOS package
+/// (sideloaded on the TV or loaded by TVContainer), so the platform keys are the TV's, not the phone's.
+fn player_info_plist(
+    src: &Value,
+    id: &str,
+    name: &str,
+    tid: &str,
+    icon_files: &[String],
+    target_tvos: bool,
+) -> Value {
     let mut d = src.clone();
     d.set("CFBundleIdentifier", Value::String(id.into()));
     d.set("CFBundleDisplayName", Value::String(name.into()));
@@ -836,6 +834,8 @@ fn audit_tvos_export(names: &[String]) -> Vec<String> {
             )
         })
         .collect()
+}
+
 fn is_valid_title_id(tid: &str) -> bool {
     tid.len() == 16 && tid.bytes().all(|b| b.is_ascii_hexdigit())
 }

@@ -321,9 +321,8 @@ struct PlayerDiagnosticsSheet: View {
                         }
                     })
                 }
-                if let missing = missingLine {
                 certificateCard
-                if let missing = PlayerHome.missingGameFiles() {
+                if let missing = missingLine {
                     Text(missing).font(Theme.body(12)).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
                 }
                 if let previous {
