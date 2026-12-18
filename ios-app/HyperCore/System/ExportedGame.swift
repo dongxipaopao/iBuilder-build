@@ -183,7 +183,7 @@ enum ExportedGame {
                 if rel.hasSuffix("/" + NASLink.fileName) { continue }
                 let dest = docs.appendingPathComponent(rel)
                 // hyperflags.tsv (the cache profile the shaders were built for) follows the IPA: the player has no screen to change it
-                let isUserOwned = rel.hasSuffix("/settings.tsv") || rel.hasSuffix("/mods.tsv") || rel.contains("/mods/") || rel.contains("/save/") || rel.contains("/saves/") || rel.contains("/save_device/") || rel.contains("/snapshots/") || rel.hasSuffix("/save.size") || rel.hasSuffix("/save_device.size")
+                let isUserOwned = rel.hasSuffix("/settings.tsv") || rel.hasSuffix("/mods.tsv") || rel.contains("/mods/") || rel.contains("/save/") || rel.contains("/saves/") || rel.contains("/save_device/") || rel.contains("/snapshots/") || rel.contains("/sdmc/") || rel.hasSuffix("/save.size") || rel.hasSuffix("/save_device.size")
                 let shouldOverwrite = rel == "gameapp.framework" || (fresh && !isUserOwned)
                 if fm.fileExists(atPath: dest.path) && !shouldOverwrite { continue }
                 try? fm.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)

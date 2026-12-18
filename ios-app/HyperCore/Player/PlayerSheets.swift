@@ -322,6 +322,8 @@ struct PlayerDiagnosticsSheet: View {
                     })
                 }
                 if let missing = missingLine {
+                certificateCard
+                if let missing = PlayerHome.missingGameFiles() {
                     Text(missing).font(Theme.body(12)).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
                 }
                 if let previous {
@@ -420,6 +422,30 @@ struct PlayerDiagnosticsSheet: View {
                 LaunchBreadcrumb.noteHistory("diag-loaded")
             }
         }
+    }
+
+    /// What the certificate this app was installed with grants it: the two memory rights, read from the kernel (in LiveContainer they are LiveContainer's),
+    /// and what they give on this device.
+    private var certificateCard: some View {
+        let signing = SigningInspector.current
+        var info = ibuilder_address_space()
+        let haveInfo = ibuilder_address_space_info(&info) == 0
+        let incMem = signing.increasedMemory(file: haveInfo ? info.increased_memory : -1)
+        let extVA = signing.extendedAddressing(file: haveInfo ? info.extended : -1)
+        let ceiling = ibuilder_available_bytes()
+        return Theme.card(VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(title: "Certificat")
+            InfoRow(label: "Mémoire augmentée", value: SigningInspector.Status.entitlementSummary(incMem), tint: incMem == true ? Theme.ok : Theme.warn)
+            InfoRow(label: "Adressage étendu", value: SigningInspector.Status.entitlementSummary(extVA), tint: extVA == true ? Theme.ok : Theme.warn)
+            InfoRow(label: "Plafond mémoire", value: ceiling > 0 ? byteText(ceiling) : "—", mono: true)
+            InfoRow(label: "Plus grand espace d'adresses", value: haveInfo ? byteText(Int64(info.largest)) : "—", mono: true)
+            if let expiry = signing.expirationSummary {
+                InfoRow(label: "Expiration du profil", value: expiry, tint: signing.isExpired || signing.isExpiringSoon ? Theme.warn : Theme.dim)
+            }
+            Text("Ces droits viennent du certificat qui a installé l'app. Dans LiveContainer, ce sont ceux de LiveContainer.")
+                .font(Theme.body(11)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+        })
+        .accessibilityIdentifier("player-certificate")
     }
 
     private func sendAirReport() {

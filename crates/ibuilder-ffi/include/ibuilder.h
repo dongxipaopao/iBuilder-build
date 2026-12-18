@@ -717,4 +717,32 @@ int ibuilder_shader_pack_sync_key(const char *documents_dir, const char *title_i
 #ifdef __cplusplus
 }
 #endif
+/* ---- the SD card of a homebrew port (crates/ibuilder-mods, `sdmc`): a small NSP plus a switch/ folder for the SD root.
+ * The store is <docs>/games/<TITLE ID>/sdmc/switch/...; the chain sets DM_SDCARD to <docs>/games/<TITLE ID>/sdmc, where the
+ * host mounts nn::fs::MountSdCard, so the game reads sdmc:/switch/... from there. An IPA export carries the folder with the
+ * game's files and the player's seeding never overwrites a file already there. title_id is 16 hex digits.
+ *
+ * A package (a .zip as it is, ZIP64 included, a .rar, or a folder) pairs every game container with the switch/ folder in
+ * the same directory, at any depth. Extraction streams (a package is several GiB); the space needed is checked against
+ * free_bytes (-1: unknown) before the first byte is written, and progress(done, total, ctx) reports bytes landed from the
+ * calling thread. password is the archive's (empty: none); an encrypted package without it, or with a wrong one, fails
+ * with the "sdmc-password-needed" / "sdmc-password-wrong" sentinel in the report, so the app can ask and retry whole.
+ * All of these block: run them on a worker thread.
+ *
+ * ibuilder_sdmc_pairs        One line per pair: "pair TAB index TAB dir TAB game name (empty: none) TAB switch files TAB
+ *                            switch bytes TAB game bytes". 0, or IBUILDER_E_IO and the reason in report.
+ * ibuilder_sdmc_needed       The free space importing pair index needs at its peak, decimal text in buf (title_id may be
+ *                            empty: the switch tree counts gross). Returns the length the whole text needs.
+ * ibuilder_sdmc_extract_game Pair index's game container(s) into <docs>/games/: 0 and one "game TAB name" line each.
+ * ibuilder_sdmc_import       Pair index's switch/ tree for this game (-1: every pair's): 0 and "files TAB n" /
+ *                            "bytes TAB n" / "game TAB name" / "note TAB text" lines in report, or IBUILDER_E_IO and the
+ *                            reason in report (in Chinese when the space is short).
+ * ibuilder_sdmc_summary      "files TAB bytes" of the game's sdmc/switch/. Returns the length the whole text needs. */
+typedef void (*ibuilder_sdmc_progress)(uint64_t done, uint64_t total, void *ctx);
+int ibuilder_sdmc_pairs(const char *path, const char *password, char *report, int cap);
+int ibuilder_sdmc_needed(const char *docs, const char *title_id, const char *path, int index, const char *password, char *buf, int cap);
+int ibuilder_sdmc_extract_game(const char *docs, const char *path, int index, int64_t free_bytes, const char *password, ibuilder_sdmc_progress progress, void *ctx, char *report, int cap);
+int ibuilder_sdmc_import(const char *docs, const char *title_id, const char *path, int index, int64_t free_bytes, const char *password, ibuilder_sdmc_progress progress, void *ctx, char *report, int cap);
+int ibuilder_sdmc_summary(const char *docs, const char *title_id, char *buf, int cap);
+
 #endif /* IBUILDER_H */

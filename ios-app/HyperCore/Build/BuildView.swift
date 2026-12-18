@@ -23,6 +23,11 @@ struct BuildView: View {
     @State private var pickFolder = false
     @State private var folderSheet: FolderImportModel?
     @State private var howTo = false
+    @State private var pickPortage = false
+    // an encrypted portage archive waiting on its password (the picked URLs, kept for the retry)
+    @State private var portagePasswordURLs: [URL]?
+    @State private var portagePasswordText = ""
+    @State private var portagePasswordWrong = false
     @State private var showLog = false
     @State private var showCompatible = false
     @State private var showUpstream = false
@@ -84,6 +89,7 @@ struct BuildView: View {
             if case .success(let url) = result { folderSheet = FolderImportModel(folder: url) }
         }
         .sheet(item: $folderSheet) { model in FolderImportSheet(model: model).environmentObject(sources).environmentObject(library) }
+        .modifier(PortageImportModifier(pickPortage: $pickPortage, passwordURLs: $portagePasswordURLs, passwordText: $portagePasswordText, passwordWrong: $portagePasswordWrong, onImport: { urls, pw in importPortage(urls, password: pw) }))
         .sheet(isPresented: $showLog) { BuildLogSheet().environmentObject(chain) }
         .sheet(isPresented: $showCompatible) { CompatibleGamesView().environmentObject(library).environmentObject(chain) }
         .sheet(isPresented: $showUpstream) { ToolsSheet { ScrollView { UpstreamProfilesCard().padding(Theme.inset) }.environmentObject(library).environmentObject(chain) } }
@@ -149,6 +155,7 @@ struct BuildView: View {
                 } else {
                     Button { pickFolder = true } label: { Label("Ajouter depuis un dossier sans copier", systemImage: "folder.badge.plus") }
                 }
+                Button { pickPortage = true } label: { Label("Ajouter un portage (NSP + dossier switch)…", systemImage: "sdcard") }
                 Button { shelf.requestedTab = "Sources" } label: { Label("Depuis WebDAV, un NAS ou iCloud", systemImage: "icloud") }
                 Button { howTo = true } label: { Label("Comment ajouter depuis Fichiers", systemImage: "square.and.arrow.up") }
             } label: {
@@ -317,7 +324,7 @@ struct BuildView: View {
             Text(item.name)
                 .font(Theme.display(14, .bold))
                 .foregroundStyle(Theme.text)
-                .lineLimit(2)
+                .lineLimit(2, reservesSpace: true)   // a one-line title takes two lines too: the Build buttons of a row stay level
 
             Text([item.version, item.size > 0 ? byteText(item.size) : nil].compactMap { $0 }.joined(separator: " · "))
                 .font(Theme.body(11))
@@ -629,11 +636,36 @@ struct BuildView: View {
 
     private func presentPicker() {
         PickerPresenter.shared.present { url in
+            if ["zip", "rar"].contains(url.pathExtension.lowercased()) {
+                importPortage([url], password: "")
+                return
+            }
             library.registerPicked(url)
             games.scan()
             library.refresh()
         } onCancel: { }
     }
+
+    /// One portage batch (also the password retry), mirroring the Library entry.
+    private func importPortage(_ urls: [URL], password: String) {
+        shelf.notice = String(localized: "Import du portage en cours…")
+        Task { @MainActor in
+            let outcome = await SwitchImport.handleBatch(urls, password: password, register: { url in
+                library.registerPicked(url)
+            }, showProgress: { line in
+                shelf.notice = line
+            })
+            shelf.notice = outcome.message
+            games.scan()
+            library.refresh()
+            if outcome.password != .none {
+                portagePasswordWrong = outcome.password == .wrong
+                portagePasswordText = ""
+                portagePasswordURLs = urls
+            }
+        }
+    }
+
 
     private func importCard(_ st: DownloadState) -> some View {
         Theme.card(VStack(alignment: .leading, spacing: 8) {
@@ -1151,5 +1183,41 @@ struct FolderImportSheet: View {
         let total = chosenFiles.reduce(Int64(0)) { $0 + $1.size }
         if model.chosen.count == 1 { return String(localized: "1 coché · \(byteText(total)). Cloné, pas copié, quand il est sur le stockage de cet \(DeviceCompat.deviceWord).") }
         return String(localized: "\(model.chosen.count) cochés · \(byteText(total)). Cloné, pas copié, quand ils sont sur le stockage de cet \(DeviceCompat.deviceWord).")
+    }
+}
+
+/// The Build tab's homebrew-port picker + archive password prompt, as its own modifier so the
+/// main body's expression stays type-checkable.
+private struct PortageImportModifier: ViewModifier {
+    @Binding var pickPortage: Bool
+    @Binding var passwordURLs: [URL]?
+    @Binding var passwordText: String
+    @Binding var passwordWrong: Bool
+    let onImport: ([URL], String) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .safeFileImporter(isPresented: $pickPortage, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+                guard case .success(let urls) = result, !urls.isEmpty else { return }
+                onImport(urls, "")
+            }
+            .alert("Mot de passe de l'archive", isPresented: Binding(
+                get: { passwordURLs != nil },
+                set: { if !$0 { passwordURLs = nil } }
+            )) {
+                SecureField("Mot de passe", text: $passwordText)
+                Button("Continuer") {
+                    if let urls = passwordURLs {
+                        let password = passwordText
+                        passwordURLs = nil
+                        onImport(urls, password)
+                    }
+                }
+                Button("Annuler", role: .cancel) { passwordURLs = nil }
+            } message: {
+                Text(passwordWrong
+                    ? "Mot de passe incorrect, réessaie."
+                    : "Cette archive est chiffrée. Entre le mot de passe pour continuer l'import.")
+            }
     }
 }

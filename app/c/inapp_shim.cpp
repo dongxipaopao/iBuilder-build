@@ -483,6 +483,9 @@ int nxpocket_zsign_sign_memory_cancellable(const unsigned char *p12, int p12Leng
     } else {
         asset.m_bDylibEntitlements = (entitlements == NULL || entitlementsLength <= 0) && !provData.empty() && !asset.m_strEntitleData.empty();
     }
+    // The framework carries what the caller gave, else the profile's own (probe 5C): stock zsign would write an empty dict into a dylib. An explicit empty
+    // dict still means "no rights"; with neither a buffer nor a profile there is nothing to write.
+    asset.m_bDylibEntitlements = !asset.m_strEntitleData.empty();
 
     const std::string framework(frameworkPath);
     const std::string binary = framework + "/" + executableName;
