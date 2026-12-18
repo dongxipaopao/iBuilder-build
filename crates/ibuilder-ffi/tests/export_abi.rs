@@ -361,7 +361,7 @@ fn bad_arguments_and_room() {
         unsafe { ibuilder_export_ipa(&o, buf.as_mut_ptr(), 512) },
         -4
     );
-    assert!(text(&buf).contains("espace insuffisant"), "{}", text(&buf));
+    assert!(text(&buf).contains("空间不足"), "{}", text(&buf));
 }
 
 unsafe extern "C" fn cancel_on_signature(
