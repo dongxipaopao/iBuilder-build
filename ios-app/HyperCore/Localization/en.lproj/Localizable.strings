@@ -2811,3 +2811,16 @@
 "Rien à importer : choisis le NSP et le dossier switch ensemble, ou l'archive du portage (zip/rar, NSP + switch/)." = "Nothing to import: pick the NSP and the switch folder together, or the port's archive (zip/rar, NSP + switch/).";
 "switch importé : %lld fichier(s) (%@) dans sdmc/switch. Le jeu les lit comme sdmc:/switch/… ; l'export IPA les emporte." = "switch imported: %lld file(s) (%@) into sdmc/switch. The game reads them as sdmc:/switch/…; an IPA export carries them along.";
 "Import du portage en cours…" = "Importing the port…";
+
+/* Beta 0.3.53: French prompts in Chinese (space precheck, port import) */
+"Espace insuffisant : il faut environ %@ de libre, il manque %@ (libre : %@). Libère de l'espace puis réimporte ; rien n'a été écrit." = "Not enough space: about %1$@ free is needed, %2$@ short (%3$@ free). Free up space and import again; nothing was written.";
+"Cette archive est chiffrée. Entre le mot de passe pour continuer l'import." = "This archive is encrypted. Enter the password to continue the import.";
+"Mot de passe incorrect, réessaie." = "Wrong password, try again.";
+"Extraction du jeu…" = "Extracting the game…";
+"Jeu ajouté : %@." = "Game added: %@.";
+"1 jeu du serveur ignoré : sa charge utile n'est pas un .nsp, .xci, .nsz, .xcz, .ncz ou .nup." = "1 game from the server ignored: its payload is not a .nsp, .xci, .nsz, .xcz, .ncz or .nup.";
+"%lld jeux du serveur ignorés : leur charge utile n'est pas un .nsp, .xci, .nsz, .xcz, .ncz ou .nup." = "%lld games from the server ignored: their payload is not a .nsp, .xci, .nsz, .xcz, .ncz or .nup.";
+"Comment" = "How";
+"Où les trouver" = "Where to find them";
+"Cet export allégé n'inclut pas RomFS.img. iBuilderNX l'a placé dans Fichiers › Sur mon %@ › iBuilderNX › Exports › %@. Importe-le ici, ou dépose-le dans Fichiers › Sur mon %@ › cette app." = "This slim export does not include RomFS.img. iBuilderNX placed it in Files › On My %1$@ › iBuilderNX › Exports › %2$@. Import it here, or drop it in Files › On My %3$@ › this app.";
+"lecture impossible : %@" = "Could not read: %@";
