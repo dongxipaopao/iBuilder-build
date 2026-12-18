@@ -684,11 +684,19 @@ fn refusals() {
         plan(&request(&f, Romfs::Reference)),
         Err(Error::Missing(_))
     ));
+    // no shader library but a `.none` marker (homebrew port, finished build): export proceeds
+    let f = fixture("noneshaders", "sparse");
+    fs::remove_dir_all(&f.pack).unwrap();
+    let mut marker = f.pack.as_os_str().to_owned();
+    marker.push(".none");
+    fs::write(std::path::PathBuf::from(marker), "the split found 0 shaders\n").unwrap();
+    let p = plan(&request(&f, Romfs::Reference)).unwrap();
+    assert!(p.warnings.iter().any(|w| w.contains("未生成着色器库")), "{:?}", p.warnings);
     // no framework: build first
     let f = fixture("nofw", "sparse");
     fs::remove_dir_all(f.docs.join("DmGameProbe.framework")).unwrap();
     let e = plan(&request(&f, Romfs::Reference)).err().unwrap();
-    assert!(e.to_string().contains("construisez le jeu"), "{e}");
+    assert!(e.to_string().contains("请先构建游戏"), "{e}");
     // a descriptor image without its sidecar
     let f = fixture("nosidecar", "sparse");
     fs::remove_file(f.docs.join("extract/RomFS.img.src")).unwrap();
