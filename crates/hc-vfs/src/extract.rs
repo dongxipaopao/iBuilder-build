@@ -484,6 +484,8 @@ pub struct Options<'a> {
     /// is still chosen, and a merge still opened, exactly as for a full extraction; only the RomFS
     /// bytes are not copied, and `Report::romfs` stays `None`.  Off by default.
     pub skip_romfs: bool,
+    /// Homebrew port: program NCA has no RomFS, data lives in sdmc:/switch. Allow empty RomFS.
+    pub allow_no_romfs: bool,
     /// The title to build, in a container that holds several (a "SuperNSP" of a collection, see
     /// [`applications`]): the programme NCAs considered are those whose header names this title id,
     /// and the update merged is the CTR-Ex programme of **this** title, never another's.  Usually an
@@ -504,6 +506,7 @@ impl<'a> Options<'a> {
             verify_exefs: false,
             allow_untested_ncz_envelope: false,
             skip_romfs: false,
+            allow_no_romfs: std::env::var("HC_VFS_ALLOW_NO_ROMFS").is_ok_and(|v| v=="1"),
             title: None,
         }
     }
@@ -1819,7 +1822,7 @@ fn choose_program<'a>(
     keys: &Keys,
     opts: &Options<'_>,
     title: Option<u64>,
-) -> Result<(usize, Vec<Candidate>, RomFacts<'a>), Error> {
+) -> Result<(usize, Vec<Candidate>, Option<RomFacts<'a>>), Error> {
     let mut candidates = Vec::new();
     // candidate position -> its index in `src.ncas`
     let mut source: Vec<usize> = Vec::new();
@@ -1903,17 +1906,13 @@ fn choose_program<'a>(
     }
     let (position, _) = best.ok_or(Error::NoProgram)?;
     candidates[position].chosen = true;
-    if !candidates[position].complete {
+    if !candidates[position].complete && !opts.allow_no_romfs && !std::env::var("HC_VFS_ALLOW_NO_ROMFS").is_ok_and(|v| v == "1") {
         return Err(Error::Unsupported(format!(
-            "{}: la seule NCA programme n'a pas de RomFS auto-contenu (delta, sparse ou illisible) — \
-             ce titre fournit son image dans sa mise à jour : extraire avec `extract-with-update` \
-             (base + update). Une base sparse (Section 1 `SparseInfo`, generation != 0) ne contient \
-             que les plages réécrites par l'update ; ses plages `is_zero` (dont l'en-tête RomFS) \
-             viennent de la mise à jour",
+            "{}: 唯一程序 NCA 没有自包含 RomFS（delta、sparse 或无法读取）——此标题的镜像在更新包中：请用 base + update 提取。移植版小 NSP 无 RomFS 属正常，数据在 switch 文件夹，请通过添加移植版导入后构建",
             src.ncas[source[position]].r.name
         )));
     }
-    let found = facts[position].take().ok_or(Error::NoProgram)?;
+    let found = facts[position].take();
     Ok((source[position], candidates, found))
 }
 
@@ -3271,8 +3270,8 @@ pub fn extract_to_with(
         "extract: programme {} retenu — gen {}, ExeFS + RomFS.img de {}{}",
         program.r.name,
         program.h.generation,
-        gigabytes(facts.image.len),
-        if facts.image.compressed() {
+        gigabytes(facts.as_ref().map_or(0, |f| f.image.len)),
+        if facts.as_ref().is_some_and(|f| f.image.compressed()) {
             " (stocké LZ4)"
         } else {
             ""
@@ -3299,14 +3298,21 @@ pub fn extract_to_with(
         &mut report,
         opts,
     )?;
-    if opts.skip_romfs {
-        opts.say(format!(
-            "extract: {ROMFS_IMG} non écrit (demandé) — {} de RomFS laissés dans {}",
-            gigabytes(facts.image.len),
-            program.r.name
-        ));
-    } else {
-        write_romfs(program, &facts, out_dir, &mut report, opts)?;
+    match &facts {
+        None => {
+            // Homebrew port: no RomFS in the NSP, data in sdmc:/switch. Empty RomFS.img.
+            fs::write(out_dir.join(ROMFS_IMG), [])?;
+            report.romfs = Some(Written { name: ROMFS_IMG.into(), bytes: 0 });
+            opts.say("extract: 移植版无 RomFS，已写空 RomFS.img，数据走 sdmc:/switch".into());
+        }
+        Some(facts) if opts.skip_romfs => {
+            opts.say(format!(
+                "extract: {ROMFS_IMG} non écrit (demandé) — {} de RomFS laissés dans {}",
+                gigabytes(facts.image.len),
+                program.r.name
+            ));
+        }
+        Some(facts) => write_romfs(program, facts, out_dir, &mut report, opts)?,
     }
 
     match choose_control(&src.ncas, program.h.title_id) {
@@ -6521,6 +6527,7 @@ pub fn logical_romfs<'a>(
     let cnmts = read_cnmts(&c.src, keys, opts);
     let title = resolve_title(&[&c.src], &cnmts, opts)?;
     let (index, _candidates, facts) = choose_program(&c.src, keys, opts, title)?;
+    let facts = facts.ok_or_else(|| Error::NoRomFs(c.src.ncas[index].r.name.clone()))?;
     let program = &c.src.ncas[index];
     let source = LogicalSource {
         title_id: program.h.title_id,
