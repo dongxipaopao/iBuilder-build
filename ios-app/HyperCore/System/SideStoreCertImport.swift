@@ -202,18 +202,28 @@ final class SideStoreCertImport: ObservableObject {
 
     // MARK: - LiveContainer
 
-    /// Whether this app runs as a LiveContainer guest. Several independent signals, any one is enough:
-    /// LiveContainer sets `LC_*` environment variables and its classes live in the process, it adds
-    /// `+[NSUserDefaults lcSharedDefaults]`, and in JIT-less mode it rewrites the guest bundle id to
-    /// `<original>.<TEAMID>` (seen on device: `dev.ibuilder.app.4D66P5K7ZN`). The env/class check alone
-    /// missed on the stable build, sending the one-tap button to SideStore inside LiveContainer.
+    /// Whether this app runs as a LiveContainer guest. Only strong signals count: `LC_*` environment
+    /// variables, LiveContainer classes in the process, or the JIT-less rewritten bundle id
+    /// `<original>.<TEAMID>` (seen on device: `dev.ibuilder.app.4D66P5K7ZN`).
+    /// `+[NSUserDefaults lcSharedDefaults]` alone is NOT proof: the category can be linked into a
+    /// standalone install, where it answers with empty defaults — 0.3.54 treated its mere presence
+    /// as LiveContainer and sent the standalone one-tap button to look for an LC certificate.
     nonisolated static var runsInLiveContainer: Bool {
         if ProcessInfo.processInfo.environment.keys.contains(where: { $0.hasPrefix("LC_") }) { return true }
         if NSClassFromString("LCSharedUtils") != nil || NSClassFromString("LCBootstrap") != nil { return true }
-        if classMethodReturnsObject(UserDefaults.self, NSSelectorFromString("lcSharedDefaults")) { return true }
         if let bid = Bundle.main.bundleIdentifier, let team = SigningInspector.current.teamIdentifier,
            bid.hasSuffix("." + team) { return true }
         return false
+    }
+
+    /// The one-tap button: LiveContainer certificate when one is actually there or the app truly
+    /// runs as an LC guest; otherwise (standalone install) the SideStore export request.
+    func oneTapImport() {
+        if Self.liveContainerCertificate() != nil || Self.runsInLiveContainer {
+            importFromLiveContainer(automatic: false)
+        } else {
+            openSideStore()
+        }
     }
 
     /// The certificate LiveContainer signs with in JIT-less mode (the one the user imported into LiveContainer), read from
