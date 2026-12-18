@@ -93,6 +93,21 @@ func ibuilder_host_symbol(_ name: UnsafePointer<CChar>) -> UnsafeMutableRawPoint
     }
 }
 
+/// No signing engine in the test harness: unreadable, so inspectPKCS12 falls back to Security.
+func nxpocket_p12_certificate(
+    _ p12: UnsafePointer<UInt8>,
+    _ p12Length: Int32,
+    _ passphrase: UnsafePointer<CChar>,
+    _ der: UnsafeMutablePointer<UInt8>,
+    _ derCapacity: Int32,
+    _ derLength: UnsafeMutablePointer<Int32>,
+    _ error: UnsafeMutablePointer<CChar>,
+    _ errorLength: Int32
+) -> Int32 {
+    derLength.pointee = 0
+    return 2
+}
+
 func gameapp_identity_store_bytes(
     _ bytes: UnsafePointer<UInt8>,
     _ len: Int,
