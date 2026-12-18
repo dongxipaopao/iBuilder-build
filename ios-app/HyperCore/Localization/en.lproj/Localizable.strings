@@ -396,6 +396,7 @@
 "Cet export est volumineux" = "This export is large";
 "Cet écran va à 120 Hz : 40 images par seconde y sont régulières (une image sur trois) et chauffent moins que 60." = "This screen runs at 120 Hz: 40 frames per second is steady there (one frame in three) and runs cooler than 60.";
 "Cette app est un lecteur exporté : il n'y a rien à exporter." = "This app is an exported player: there is nothing to export.";
+"Cette archive est chiffrée. Entre le mot de passe pour continuer l'import." = "This archive is encrypted. Enter the password to continue the import.";
 "Cette empreinte commence ou finit comme celle de « %@ » sans être la même. C'est typique d'une clé fabriquée pour ressembler à une autre quand on ne regarde que les extrémités : compare l'empreinte ENTIÈRE." = "This fingerprint starts or ends like the one for \"%@\" without being the same. This is typical of a key made to look like another when only the ends are checked: compare the ENTIRE fingerprint.";
 "Cette installation ne permet pas l'ouverture sur place" = "This installation doesn't allow opening in place";
 "Chaque exécutable est signé avec le .p12 importé." = "Every executable is signed with the imported .p12.";
@@ -910,6 +911,8 @@
 "Monter %@" = "Move %@ up";
 "Mot de passe" = "Password";
 "Mot de passe (enregistré : laisser vide pour le garder)" = "Password (saved: leave empty to keep it)";
+"Mot de passe de l'archive" = "Archive password";
+"Mot de passe incorrect, réessaie." = "Wrong password, try again.";
 "Moteur" = "Engine";
 "Moteur %@ supprimé : %@." = "Engine %@ deleted: %@.";
 "Moteur & espace" = "Engine & space";
@@ -1043,7 +1046,7 @@
 "Portable : moins de chauffe et meilleure autonomie" = "Handheld: less heat and better battery life";
 "Portée de la préparation" = "Preparation scope";
 "Pour jouer dans iBuilderNX" = "To play in iBuilderNX";
-"Pour les portages maison : le dossier switch/ de la carte SD, lu par le jeu comme sdmc:/switch/… Importe le dossier switch, le dossier qui le contient, ou le zip du portage." = "For homebrew ports: the switch/ folder from the SD card root, read by the game as sdmc:/switch/… Import the switch folder, the folder holding it, or the port's zip.";
+"Pour les portages maison : le dossier switch/ de la carte SD, lu par le jeu comme sdmc:/switch/… Importe le dossier switch, le dossier qui le contient, ou l'archive du portage (zip/rar)." = "For homebrew ports: the switch/ folder from the SD card root, read by the game as sdmc:/switch/… Import the switch folder, the folder holding it, or the port's archive (zip/rar).";
 "Premier lancement de ce jeu sur cet %@ : il compile ses shaders une seule fois. Les lancements suivants prennent quelques secondes." = "First launch of this game on this %@: it compiles its shaders only once. Later launches take a few seconds.";
 "Preuves memoryless" = "Memoryless evidence";
 "Priorité" = "Priority";
@@ -1176,7 +1179,7 @@
 "Rien ne l'y oblige : son moteur est celui de cette version." = "It doesn't have to: its engine is the one in this version.";
 "Rien pour l'instant." = "Nothing yet.";
 "Rien à construire" = "Nothing to build";
-"Rien à importer : choisis le NSP et le dossier switch ensemble, ou le zip du portage (NSP + switch/)." = "Nothing to import: pick the NSP and the switch folder together, or the port's zip (NSP + switch/).";
+"Rien à importer : choisis le NSP et le dossier switch ensemble, ou l'archive du portage (zip/rar, NSP + switch/)." = "Nothing to import: pick the NSP and the switch folder together, or the port's archive (zip/rar, NSP + switch/).";
 "Rien à optimiser pour le moment." = "Nothing to optimize for now.";
 "Rien à reconstruire : les patchs actifs sont à jour." = "Nothing to rebuild: active patches are up to date.";
 "Rien, FPS seul ou HUD complet" = "None, FPS only, or full HUD";
