@@ -325,6 +325,10 @@ struct LibraryView: View {
 
     private func presentPicker() {
         PickerPresenter.shared.present { url in
+            if ["zip", "rar"].contains(url.pathExtension.lowercased()) {
+                importPortage([url], password: "")
+                return
+            }
             library.registerPicked(url)
             games.scan()
             library.refresh()
