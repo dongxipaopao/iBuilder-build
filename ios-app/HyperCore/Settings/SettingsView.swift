@@ -242,9 +242,13 @@ struct SettingsView: View {
                                 }
                                 .buttonStyle(.plain)
                                 Button {
-                                    sideStoreCert.openSideStore()
+                                    if SideStoreCertImport.runsInLiveContainer {
+                                        sideStoreCert.importFromLiveContainer(automatic: false)
+                                    } else {
+                                        sideStoreCert.openSideStore()
+                                    }
                                 } label: {
-                                    Label("SideStore (1 tap)", systemImage: "arrow.down.app")
+                                    Label(SideStoreCertImport.runsInLiveContainer ? "LiveContainer (1 tap)" : "SideStore (1 tap)", systemImage: SideStoreCertImport.runsInLiveContainer ? "shippingbox" : "arrow.down.app")
                                         .font(.hyper(12, .semibold))
                                         .frame(maxWidth: .infinity).padding(.vertical, 9)
                                         .background(RoundedRectangle(cornerRadius: 12).fill(Theme.tint.opacity(0.22)))
