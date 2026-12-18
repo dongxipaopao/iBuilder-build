@@ -242,11 +242,7 @@ struct SettingsView: View {
                                 }
                                 .buttonStyle(.plain)
                                 Button {
-                                    if SideStoreCertImport.runsInLiveContainer || SideStoreCertImport.liveContainerCertificate() != nil {
-                                        sideStoreCert.importFromLiveContainer(automatic: false)
-                                    } else {
-                                        sideStoreCert.openSideStore()
-                                    }
+                                    sideStoreCert.oneTapImport()
                                 } label: {
                                     Label("导入证书（一键）", systemImage: "arrow.down.app")
                                         .font(.hyper(12, .semibold))
