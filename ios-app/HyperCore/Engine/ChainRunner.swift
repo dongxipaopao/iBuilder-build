@@ -624,19 +624,13 @@ final class ChainRunner: ObservableObject {
                     if !mirrorChain.isEmpty { ShaderPackSync.pushAfterBuild(titleID: gid, chain: mirrorChain, flags: mirrorFlags) }
                     let coldName = game?.name ?? self.currentContainer.map { Shelf.clean(URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent) } ?? gid
                     if AppSettings.bool("auto_shader_prep", default: true) {
-                        Task { @MainActor in
-                            // Let the build's memory settle first: starting Metal
-                            // shader preparation in the same breath as the chain
-                            // finishing could jetsam the app right after a
-                            // successful build (Super Impossible Road).
-                            try? await Task.sleep(nanoseconds: 5_000_000_000)
-                            RunJournal.app("build done: auto shader prep plan for \(gid)")
-                            let plan = await ShaderPrep.shared.planNow(gid)
-                            if plan.total > 0 && !ShaderPrep.shared.isComplete(plan) {
-                                let scope = ShaderPrep.shared.defaultScope(plan)
-                                ShaderPrep.shared.enqueue(gid, name: coldName, scope: scope)
-                            }
-                        }
+                        // Do NOT enqueue Metal shader preparation automatically
+                        // after a build: its workers/memory lingered and the
+                        // NEXT game's build crashed on tap (state residual,
+                        // 0.3.57). Refresh the plan only; preparation stays a
+                        // manual action.
+                        RunJournal.app("build done: shader plan refresh only for \(gid)")
+                        ShaderPrep.shared.refreshPlan(gid, force: true)
                     } else {
                         ShaderPrep.shared.refreshPlan(gid, force: true)
                         ShaderPrep.shared.scheduleColdChargerIfEnabled(gameID: gid, name: coldName)
