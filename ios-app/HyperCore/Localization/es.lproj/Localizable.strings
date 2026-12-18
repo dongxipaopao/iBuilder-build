@@ -396,6 +396,7 @@
 "Cet export est volumineux" = "Esta exportación es voluminosa";
 "Cet écran va à 120 Hz : 40 images par seconde y sont régulières (une image sur trois) et chauffent moins que 60." = "Esta pantalla va a 120 Hz: 40 fotogramas por segundo son regulares (un fotograma de cada tres) y calientan menos que 60.";
 "Cette app est un lecteur exporté : il n'y a rien à exporter." = "Esta app es un reproductor exportado: no hay nada que exportar.";
+"Cette archive est chiffrée. Entre le mot de passe pour continuer l'import." = "Este archivo está cifrado. Introduce la contraseña para continuar la importación.";
 "Cette empreinte commence ou finit comme celle de « %@ » sans être la même. C'est typique d'une clé fabriquée pour ressembler à une autre quand on ne regarde que les extrémités : compare l'empreinte ENTIÈRE." = "Esta huella empieza o termina como la de «%@» sin ser la misma. Es típico de una clave fabricada para parecerse a otra cuando solo se miran los extremos: compara la huella ENTERA.";
 "Cette installation ne permet pas l'ouverture sur place" = "Esta instalación no permite la apertura en su sitio";
 "Chaque exécutable est signé avec le .p12 importé." = "Cada ejecutable se firma con el .p12 importado.";
@@ -910,6 +911,8 @@
 "Monter %@" = "Subir %@";
 "Mot de passe" = "Contraseña";
 "Mot de passe (enregistré : laisser vide pour le garder)" = "Contraseña (guardada: déjala vacía para conservarla)";
+"Mot de passe de l'archive" = "Contraseña del archivo";
+"Mot de passe incorrect, réessaie." = "Contraseña incorrecta, inténtalo de nuevo.";
 "Moteur" = "Motor";
 "Moteur %@ supprimé : %@." = "Motor %@ eliminado: %@.";
 "Moteur & espace" = "Motor y espacio";
@@ -1043,7 +1046,7 @@
 "Portable : moins de chauffe et meilleure autonomie" = "Portátil: menos calor y mejor autonomía";
 "Portée de la préparation" = "Alcance de la preparación";
 "Pour jouer dans iBuilderNX" = "Para jugar en iBuilderNX";
-"Pour les portages maison : le dossier switch/ de la carte SD, lu par le jeu comme sdmc:/switch/… Importe le dossier switch, le dossier qui le contient, ou le zip du portage." = "Para ports caseros: la carpeta switch/ de la raíz de la tarjeta SD, que el juego lee como sdmc:/switch/… Importa la carpeta switch, la carpeta que la contiene o el zip del port.";
+"Pour les portages maison : le dossier switch/ de la carte SD, lu par le jeu comme sdmc:/switch/… Importe le dossier switch, le dossier qui le contient, ou l'archive du portage (zip/rar)." = "Para ports caseros: la carpeta switch/ de la raíz de la tarjeta SD, que el juego lee como sdmc:/switch/… Importa la carpeta switch, la carpeta que la contiene o el archivo del port (zip/rar).";
 "Premier lancement de ce jeu sur cet %@ : il compile ses shaders une seule fois. Les lancements suivants prennent quelques secondes." = "Primer inicio de este juego en este %@: compila sus shaders una sola vez. Los siguientes inicios tardan unos segundos.";
 "Preuves memoryless" = "Pruebas memoryless";
 "Priorité" = "Prioridad";
@@ -1176,7 +1179,7 @@
 "Rien ne l'y oblige : son moteur est celui de cette version." = "Nada le obliga: su motor es el de esta versión.";
 "Rien pour l'instant." = "Nada por ahora.";
 "Rien à construire" = "Nada que compilar";
-"Rien à importer : choisis le NSP et le dossier switch ensemble, ou le zip du portage (NSP + switch/)." = "Nada que importar: elige el NSP y la carpeta switch juntos, o el zip del port (NSP + switch/).";
+"Rien à importer : choisis le NSP et le dossier switch ensemble, ou l'archive du portage (zip/rar, NSP + switch/)." = "Nada que importar: elige el NSP y la carpeta switch juntos, o el archivo del port (zip/rar, NSP + switch/).";
 "Rien à optimiser pour le moment." = "Nada que optimizar por ahora.";
 "Rien à reconstruire : les patchs actifs sont à jour." = "Nada que reconstruir: los parches activos están al día.";
 "Rien, FPS seul ou HUD complet" = "Nada, solo FPS o HUD completo";
