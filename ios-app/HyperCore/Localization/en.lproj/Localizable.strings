@@ -1,4 +1,5 @@
 "# 2. le verdict : ab-check lit les PNG et log.txt du moteur (patch 0544) lui-même —\n#    la dernière passe complète, B = frame N, A1/A2 = N+1/N+2, la couverture de B et A1" = "# 2. the verdict: ab-check reads the PNGs and the engine's log.txt (patch 0544) itself —\n#    the last full pass, B = frame N, A1/A2 = N+1/N+2, the coverage of B and A1";
+"%@ %lld%% (%@ / %@)" = "%@ %lld%% (%@ / %@)";
 "%@ (%@, %@) · thermique %@" = "%@ (%@, %@) · thermal %@";
 "%@ (c'est un jeu de base, pas une mise à jour)" = "%@ (this is a base game, not an update)";
 "%@ (il appartient à un autre jeu)" = "%@ (it belongs to another game)";
@@ -15,8 +16,10 @@
 "%@ : 1 fichier gardé." = "%@: 1 file kept.";
 "%@ : DLC d'un autre jeu (%@), pas de ce jeu (%@)." = "%@: DLC for another game (%@), not for this game (%@).";
 "%@ : aucun contenu additionnel dedans (ce n'est pas un fichier de DLC)." = "%@: no additional content inside (this is not a DLC file).";
+"%@ : aucun dossier switch dans le même dossier, importé comme un NSP ordinaire. Si le portage a un dossier switch, ajoute-le depuis la page du jeu." = "%@: no switch folder in the same directory, imported as an ordinary NSP. If the port has a switch folder, add it from the game's page.";
 "%@ : clonage impossible (%@) et trop gros pour être copié" = "%@: cloning failed (%@) and it is too large to copy";
 "%@ : erreur %d (%@)" = "%@: error %d (%@)";
+"%@ : ni jeu ni dossier switch dedans, rien à importer." = "%@: no game and no switch folder inside, nothing to import.";
 "%@ : prêt à jouer." = "%@: ready to play.";
 "%@ : étape 2 terminée, appuie pour continuer les shaders." = "%@: stage 2 finished, tap to continue shaders.";
 "%@ Rien n'a été remplacé." = "%@ Nothing was replaced.";
@@ -221,6 +224,7 @@
 "Ajouter un fichier de jeu…" = "Add a game file…";
 "Ajouter un jeu" = "Add a game";
 "Ajouter un mod…" = "Add a mod…";
+"Ajouter un portage (NSP + dossier switch)…" = "Add a port (NSP + switch folder)…";
 "Ajouter une NAS" = "Add a NAS";
 "Ajouter une NAS…" = "Add a NAS…";
 "Ajouter une clé" = "Add a key";
@@ -276,6 +280,7 @@
 "Aucun .p12 importé : Réglages › Certificat. L'export le demandera." = "No .p12 imported: Settings › Certificate. The export will ask for it.";
 "Aucun Amiibo posé sur le lecteur." = "No Amiibo on the reader.";
 "Aucun DLC attaché" = "No DLC attached";
+"Aucun dossier switch choisi : ajoute-le depuis la page du jeu, ou choisis le NSP et le dossier switch ensemble." = "No switch folder chosen: add it from the game's page, or pick the NSP and the switch folder together.";
 "Aucun fichier ab_shot_*.png ni log.txt dans Documents." = "No ab_shot_*.png or log.txt file in Documents.";
 "Aucun fichier de jeu : ce dossier ne contient ni .nsp, .xci, .nsz ou .nup, ni à sa racine ni un dossier plus bas." = "No game file: this folder contains no .nsp, .xci, .nsz or .nup, neither at its root nor in a subfolder.";
 "Aucun fichier. Dépose un .nup, .nsp, .xci ou .nsz dans games/ : la chaîne le lit elle-même, et le RomFS d'un .nsp/.xci y reste (DirectArchive)." = "No file. Drop a .nup, .nsp, .xci or .nsz into games/: the chain reads it itself, and the RomFS of a .nsp/.xci stays inside it (DirectArchive).";
@@ -517,6 +522,8 @@
 "Dossier indisponible avec cette signature : dépose dans Fichiers" = "Folder unavailable with this signing: drop into Files";
 "Dossier parent (..)" = "Parent folder (..)";
 "Dossier refusé : iOS n'a pas donné de signet pour « %@ »." = "Folder refused: iOS gave no bookmark for \"%@\".";
+"Dossier switch (sdmc)…" = "switch folder (sdmc)…";
+"Dossier switch attaché à %@ : %lld fichier(s)." = "switch folder attached to %@: %lld file(s).";
 "Dossiers : iCloud, Fichiers" = "Folders: iCloud, Files";
 "Dossiers locaux & iCloud" = "Local folders & iCloud";
 "Double la fluidité (30 → 60 ou 60 → 120 images/s sur écran 120 Hz) en interpolant une image intermédiaire." = "Doubles smoothness (30 → 60 or 60 → 120 fps on a 120 Hz display) by interpolating an intermediate frame.";
@@ -580,6 +587,7 @@
 "Erreurs et avertissements seulement" = "Errors and warnings only";
 "Espace des moteurs gardés" = "Space for kept engines";
 "Espace disque" = "Disk space";
+"Espace insuffisant : il faut environ %@ de libre, il manque %@ (libre : %@). Libère de l'espace puis réimporte ; rien n'a été écrit." = "Not enough space: about %@ free is needed, %@ short (free: %@). Free some space and import again; nothing was written.";
 "Espace juste" = "Low space";
 "Espace libre insuffisant" = "Not enough free space";
 "Espace par jeu" = "Space per game";
@@ -616,6 +624,7 @@
 "Expérimental, gain non mesuré : évite de recréer les textures libérées par le jeu. Peut causer des artefacts." = "Experimental, gain not measured: avoids recreating textures retired by the game. May cause artifacts.";
 "Extraction (jeu décompressé)" = "Extraction (decompressed game)";
 "Extraction (partagée)" = "Extraction (shared)";
+"Extraction du jeu…" = "Extracting the game…";
 "Extraction temporaire" = "Temporary extract";
 "FPS" = "FPS";
 "FPS +%lld %%" = "FPS +%lld %%";
@@ -692,6 +701,9 @@
 "Image complète autonome copiée dans l'IPA (sans prod.keys)." = "Standalone full image copied into the IPA (no prod.keys needed).";
 "Images par seconde" = "Frames per second";
 "Import SideStore refusé (code %lld)." = "SideStore import refused (code %lld).";
+"Import du dossier switch impossible : %@" = "Could not import the switch folder: %@";
+"Import du dossier switch impossible : le jeu n'est pas encore reconnu, ajoute le dossier switch depuis la page du jeu." = "Could not import the switch folder: the game is not recognised yet, add the switch folder from the game's page.";
+"Import du dossier switch…" = "Importing the switch folder…";
 "Import du pack impossible : %@" = "Could not import pack: %@";
 "Import du pack impossible : le nom doit être « <identifiant du titre>.shaders.tar »." = "Pack import failed: the name must be « <title id>.shaders.tar ».";
 "Import en cours… %lld %%" = "Importing… %lld %%";
@@ -730,6 +742,7 @@
 "Je serai prévenu" = "I'll be notified";
 "Jeu" = "Game";
 "Jeu absent : %@" = "Game missing: %@";
+"Jeu ajouté : %@." = "Game added: %@.";
 "Jeu exportable" = "Exportable game";
 "Jeu seul" = "Game only";
 "Jeux" = "Games";
@@ -792,6 +805,7 @@
 "Le jeu construit est introuvable : relance un build." = "The built game cannot be found: run a build again.";
 "Le jeu démarre, mais rien n'indique encore une préparation de shaders." = "The game is starting, but nothing shows a shader preparation yet.";
 "Le jeu démarre." = "The game is starting.";
+"Le jeu est ajouté, mais son identifiant est encore inconnu : le dossier switch est gardé et sera attaché dès que le jeu sera reconnu (après l'import ou le build). Tu peux aussi l'ajouter depuis la page du jeu." = "The game is added, but its title id is not known yet: the switch folder is kept and will be attached as soon as the game is recognised (after the import or the build). You can also add it from the game's page.";
 "Le jeu n'a pas démarré" = "The game did not start";
 "Le jeu n'a pas pu démarrer (code %d) : relance un build si cela se répète." = "The game could not start (code %d): run a build again if it keeps happening.";
 "Le jeu n'a pas pu être préparé : %@" = "The game couldn't be prepared: %@";
@@ -1029,6 +1043,7 @@
 "Portable : moins de chauffe et meilleure autonomie" = "Handheld: less heat and better battery life";
 "Portée de la préparation" = "Preparation scope";
 "Pour jouer dans iBuilderNX" = "To play in iBuilderNX";
+"Pour les portages maison : le dossier switch/ de la carte SD, lu par le jeu comme sdmc:/switch/… Importe le dossier switch, le dossier qui le contient, ou le zip du portage." = "For homebrew ports: the switch/ folder from the SD card root, read by the game as sdmc:/switch/… Import the switch folder, the folder holding it, or the port's zip.";
 "Premier lancement de ce jeu sur cet %@ : il compile ses shaders une seule fois. Les lancements suivants prennent quelques secondes." = "First launch of this game on this %@: it compiles its shaders only once. Later launches take a few seconds.";
 "Preuves memoryless" = "Memoryless evidence";
 "Priorité" = "Priority";
@@ -1161,6 +1176,7 @@
 "Rien ne l'y oblige : son moteur est celui de cette version." = "It doesn't have to: its engine is the one in this version.";
 "Rien pour l'instant." = "Nothing yet.";
 "Rien à construire" = "Nothing to build";
+"Rien à importer : choisis le NSP et le dossier switch ensemble, ou le zip du portage (NSP + switch/)." = "Nothing to import: pick the NSP and the switch folder together, or the port's zip (NSP + switch/).";
 "Rien à optimiser pour le moment." = "Nothing to optimize for now.";
 "Rien à reconstruire : les patchs actifs sont à jour." = "Nothing to rebuild: active patches are up to date.";
 "Rien, FPS seul ou HUD complet" = "None, FPS only, or full HUD";
@@ -1642,6 +1658,7 @@
 "sortie du jeu" = "game exit";
 "stockage, signature, preuves" = "storage, signing, proofs";
 "surface Metal absente : le jeu n'a pas démarré" = "Metal surface missing: the game didn't start";
+"switch importé : %lld fichier(s) (%@) dans sdmc/switch. Le jeu les lit comme sdmc:/switch/… ; l'export IPA les emporte." = "switch imported: %lld file(s) (%@) into sdmc/switch. The game reads them as sdmc:/switch/…; an IPA export carries them along.";
 "sérieux" = "serious";
 "tables du commit %@" = "tables from commit %@";
 "terminé" = "finished";
