@@ -2811,3 +2811,16 @@
 "Rien à importer : choisis le NSP et le dossier switch ensemble, ou l'archive du portage (zip/rar, NSP + switch/)." = "没有可导入的内容：请同时选择 NSP 和 switch 文件夹，或选择整包压缩包（zip/rar，NSP + switch/）。";
 "switch importé : %lld fichier(s) (%@) dans sdmc/switch. Le jeu les lit comme sdmc:/switch/… ; l'export IPA les emporte." = "switch 已导入：%lld 个文件（%@）到 sdmc/switch。游戏按 sdmc:/switch/… 读取；导出 IPA 会一并带上。";
 "Import du portage en cours…" = "正在导入移植版…";
+
+/* Beta 0.3.53: French prompts in Chinese (space precheck, port import) */
+"Espace insuffisant : il faut environ %@ de libre, il manque %@ (libre : %@). Libère de l'espace puis réimporte ; rien n'a été écrit." = "空间不足：需要约 %1$@ 可用空间，还差 %2$@（当前可用 %3$@）。请先释放空间再重新导入；尚未写入任何内容。";
+"Cette archive est chiffrée. Entre le mot de passe pour continuer l'import." = "这个压缩包已加密。请输入密码以继续导入。";
+"Mot de passe incorrect, réessaie." = "密码不正确，请重试。";
+"Extraction du jeu…" = "正在解压游戏…";
+"Jeu ajouté : %@." = "游戏已添加：%@。";
+"1 jeu du serveur ignoré : sa charge utile n'est pas un .nsp, .xci, .nsz, .xcz, .ncz ou .nup." = "已忽略服务器上的 1 个游戏：其内容不是 .nsp、.xci、.nsz、.xcz、.ncz 或 .nup。";
+"%lld jeux du serveur ignorés : leur charge utile n'est pas un .nsp, .xci, .nsz, .xcz, .ncz ou .nup." = "已忽略服务器上的 %lld 个游戏：其内容不是 .nsp、.xci、.nsz、.xcz、.ncz 或 .nup。";
+"Comment" = "如何操作";
+"Où les trouver" = "在哪里找到";
+"Cet export allégé n'inclut pas RomFS.img. iBuilderNX l'a placé dans Fichiers › Sur mon %@ › iBuilderNX › Exports › %@. Importe-le ici, ou dépose-le dans Fichiers › Sur mon %@ › cette app." = "这个精简导出不包含 RomFS.img。iBuilderNX 已把它放在「文件 › 我的 %1$@ › iBuilderNX › Exports › %2$@」。请在这里导入，或放到「文件 › 我的 %3$@ › 本应用」。";
+"lecture impossible : %@" = "无法读取：%@";
