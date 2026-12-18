@@ -43,6 +43,7 @@ struct LibraryView: View {
     @State private var previous: RunJournal.Verdict?
     @State private var copyChoice = false
     @State private var pickFolder = false
+    @State private var pickPortage = false
     @State private var folderSheet: FolderImportModel?
     @State private var howTo = false
     @Environment(\.scenePhase) private var scenePhase
@@ -154,6 +155,28 @@ struct LibraryView: View {
         .fileImporter(isPresented: $pickFolder, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result { folderSheet = FolderImportModel(folder: url) }
         }
+        // a homebrew port: the NSP and its switch/ folder picked together, or the whole-package
+        // zip/folder (System/SwitchImport.swift). .item, so folders are pickable beside files.
+        .safeFileImporter(isPresented: $pickPortage, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result, !urls.isEmpty else { return }
+            Task { @MainActor in
+                shelf.notice = await SwitchImport.handleBatch(urls, register: { url in
+                    library.registerPicked(url)
+                }, showProgress: { line in
+                    shelf.notice = line
+                })
+                games.scan()
+                library.refresh()
+            }
+        }
+        .onChange(of: library.games) { _, _ in
+            Task { @MainActor in
+                if let line = await SwitchImport.applyPending(library: library) {
+                    shelf.notice = line
+                    library.refresh()
+                }
+            }
+        }
         .sheet(item: $folderSheet) { model in
             FolderImportSheet(model: model).environmentObject(sources).environmentObject(library)
         }
@@ -197,6 +220,7 @@ struct LibraryView: View {
 
                 Menu {
                     Button { addFile() } label: { Label("Ajouter un fichier de jeu", systemImage: "doc.badge.plus") }
+                    Button { pickPortage = true } label: { Label("Ajouter un portage (NSP + dossier switch)…", systemImage: "sdcard") }
                     if ImportMode.copyOnly {
                         Button { howTo = true } label: { Label("Dossier indisponible avec cette signature : dépose dans Fichiers", systemImage: "folder.badge.questionmark") }
                     } else {
