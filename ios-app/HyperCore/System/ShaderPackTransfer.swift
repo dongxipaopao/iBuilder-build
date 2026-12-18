@@ -36,14 +36,16 @@ enum ShaderPackTransfer {
         guard tid.count == 16 else { return false }
         let fm = FileManager.default
         let docs = Engine.documents
-        let profile = cacheProfileDir(flags: flags)
-        let candidates = [
-            docs.appendingPathComponent("shaders/\(profile)/\(tid)/shader_map.tsv"),
+        // A build may have written the library under either cache profile (flags changed since,
+        // XCI builds included): check both, not only the one current flags select.
+        let profiles = Array(Set([cacheProfileDir(flags: flags), "classic_v1", "bindless_v1"]))
+        let candidates = profiles.map { docs.appendingPathComponent("shaders/\($0)/\(tid)/shader_map.tsv") } + [
             docs.appendingPathComponent("shaders/\(tid)/shader_map.tsv"),
             docs.appendingPathComponent("\(tid).shaders.tar"),
         ] + ["vk/vk_shaders.tsv", "gl/gl_shaders.tsv"].flatMap { t in
             // a game drawn through the GL / Vulkan layer: its library is that table and its MSL
-            [docs.appendingPathComponent("shaders/\(profile)/\(tid)/\(t)"), docs.appendingPathComponent("shaders/\(tid)/\(t)")]
+            profiles.map { docs.appendingPathComponent("shaders/\($0)/\(tid)/\(t)") }
+                + [docs.appendingPathComponent("shaders/\(tid)/\(t)")]
         }
         return candidates.contains { fm.fileExists(atPath: $0.path) }
     }
