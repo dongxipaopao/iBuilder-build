@@ -106,6 +106,8 @@
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>sidestore</string>
+		<string>altstore-classic</string>
+		<string>feather</string>
 	</array>
 	<!-- The engine's in-game menu (Capture: screenshot, recording, last seconds; load/front_capture.m in the host) saves into Photos with
 	     PHAccessLevelAddOnly. iOS terminates an app that asks for Photos access without this sentence. -->
