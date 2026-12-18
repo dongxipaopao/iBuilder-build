@@ -785,7 +785,7 @@ fn load(docs: &Path, shaders_root: &Path, tid: &str, chain: &str) -> Result<Load
         Err(_) => None,
     };
     let Some(pack) = pack else {
-        p.nothing = Some("aucun paquet de shaders pour ce jeu : construis-le d'abord".into());
+        p.nothing = Some("此游戏暂无着色器包：请先构建游戏（构建出错时着色器库不会生成，查看构建日志）".into());
         return Err(Box::new(p));
     };
     p.pack = pack.clone();
@@ -794,7 +794,7 @@ fn load(docs: &Path, shaders_root: &Path, tid: &str, chain: &str) -> Result<Load
     // for its `prepare.tsv`, and the library lists that folder as a game to build, under its id (Ocarina of Time, 2026-12-07: « Prêts à construire : 0400486024DEC000 »).
     if !game.is_dir() {
         p.nothing = Some(format!(
-            "ce jeu n'est plus dans la bibliothèque (pas de dossier games/{tid_up}) : rien à préparer"
+            "此游戏已不在资源库（无 games/{tid_up} 文件夹）：无需准备"
         ));
         return Err(Box::new(p));
     }
@@ -831,7 +831,7 @@ fn load(docs: &Path, shaders_root: &Path, tid: &str, chain: &str) -> Result<Load
             }
             None => {
                 p.nothing = Some(
-                    "la bibliothèque de shaders de ce jeu est illisible : reconstruis-le".into(),
+                    "此游戏的着色器库无法读取：请重新构建".into(),
                 );
                 return Err(Box::new(p));
             }
@@ -862,7 +862,7 @@ fn load(docs: &Path, shaders_root: &Path, tid: &str, chain: &str) -> Result<Load
     }
     if !have_image && !folder.is_dir() {
         p.nothing = Some(format!(
-            "ce paquet n'a pas de bibliothèque pour la chaîne {chain} : reconstruis le jeu avec cette version de l'app"
+            "此包没有链 {chain} 的着色器库：请用当前版本重新构建游戏"
         ));
         return Err(Box::new(p));
     }
@@ -892,9 +892,9 @@ fn load(docs: &Path, shaders_root: &Path, tid: &str, chain: &str) -> Result<Load
         p.in_pack = air_count;
         p.air_count = air_count;
         p.nothing = Some(if air_count > 0 {
-            "rien à compiler : ce paquet est déjà en .metallib, pas de sources Metal".into()
+            "无需编译：此包已是 .metallib，无 Metal 源码".into()
         } else {
-            "rien à compiler : pas de sources Metal".into()
+            "无需编译：无 Metal 源码".into()
         });
         return Err(Box::new(p));
     }
