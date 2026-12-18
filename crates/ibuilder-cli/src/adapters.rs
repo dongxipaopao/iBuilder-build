@@ -1043,25 +1043,56 @@ impl NspReader for RustNsp {
                 ..Default::default()
             };
             let t = Instant::now();
-            let r = ibuilder_nup::romfs_nca::write_image(
+            match ibuilder_nup::romfs_nca::write_image(
                 &path,
                 update.as_deref(),
                 keys.clone(),
                 &image,
                 &o,
-            )
-            .map_err(|e| match e {
-                ibuilder_nup::Error::Cancelled => PipelineError::Cancelled,
-                e => PipelineError::failed(format!("{name}: RomFS.img: {e}")),
-            })?;
-            if !same_programme(&r.identity.source) {
-                let _ = std::fs::remove_file(&image);
-                return Err(PipelineError::failed(format!(
-                    "{name}: the RomFS read is {} but the ExeFS is {:016X} {}: refused",
-                    r.identity, report.title_id, report.program
-                )));
+            ) {
+                Ok(r) => {
+                    if !same_programme(&r.identity.source) {
+                        let _ = std::fs::remove_file(&image);
+                        return Err(PipelineError::failed(format!(
+                            "{name}：RomFS 与 ExeFS 不是同一程序，已拒绝"
+                        )));
+                    }
+                    full_image = Some((r, t.elapsed().as_secs_f64()));
+                }
+                Err(ibuilder_nup::Error::Cancelled) => return Err(PipelineError::Cancelled),
+                Err(e) => {
+                    let msg = e.to_string();
+                    let no_romfs = msg.contains("aucune section RomFS")
+                        || msg.contains("没有可读的 RomFS")
+                        || msg.contains("没有自包含 RomFS");
+                    if !no_romfs {
+                        return Err(PipelineError::failed(format!("{name}：RomFS.img：{msg}")));
+                    }
+                    // Homebrew port: small NSP has no RomFS, data lives in sdmc:/switch.
+                    // Write an empty DMROMFS1 image (root entry only) every reader accepts.
+                    if let Some(dir) = image.parent() {
+                        std::fs::create_dir_all(dir).map_err(|e| {
+                            PipelineError::failed(format!("{name}：创建提取目录失败：{e}"))
+                        })?;
+                    }
+                    let mut img = Vec::with_capacity(56);
+                    img.extend_from_slice(b"DMROMFS1");
+                    img.extend_from_slice(&32u64.to_le_bytes());
+                    img.extend_from_slice(&24u64.to_le_bytes());
+                    img.extend_from_slice(&1u64.to_le_bytes());
+                    img.extend_from_slice(&1u64.to_le_bytes());
+                    img.extend_from_slice(&0u64.to_le_bytes());
+                    img.extend_from_slice(&0u32.to_le_bytes());
+                    img.extend_from_slice(&0u16.to_le_bytes());
+                    img.push(0);
+                    img.push(0);
+                    std::fs::write(&image, &img).map_err(|e| {
+                        PipelineError::failed(format!("{name}：写空 RomFS.img 失败：{e}"))
+                    })?;
+                    v.log
+                        .line("nsp：移植版无 RomFS，已写空 RomFS.img，数据走 sdmc:/switch");
+                }
             }
-            full_image = Some((r, t.elapsed().as_secs_f64()));
         }
         // 4. what came out, in the log (the stage's own summary line adds the timing)
         let modules: Vec<&str> = report.exefs.iter().map(|w| w.name.as_str()).collect();
