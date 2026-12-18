@@ -379,13 +379,7 @@ fn game_file_exported(rel: &str, md: &fs::Metadata) -> bool {
             first,
             // save/save_device travel with the export (seeded only when absent on the
             // target, ExportedGame user-owned): the TV player showed no save at all.
-            "saves"
-                | "snapshots"
-                | "captures"
-                | "rewrite-cache"
-                | "temp"
-                | "sessions.json"
-                // the engine's capacity records of the player's saves (hle_fs.c save_size_path, save_sync.c SIZE_FILES)
+            "saves" | "snapshots" | "captures" | "rewrite-cache" | "temp" | "sessions.json" // the engine's capacity records of the player's saves (hle_fs.c save_size_path, save_sync.c SIZE_FILES)
         )
         || rel == "env.txt.part"
         || md.file_type().is_symlink())
@@ -2267,6 +2261,9 @@ mod tests {
         assert!(!game_file_exported("save.size", &md));
         assert!(!game_file_exported("save_device.size", &md));
         assert!(game_file_exported("settings.tsv", &md));
+        // the SD card of a homebrew port travels with the game (seeded only when absent on the
+        // target, ExportedGame user-owned): sdmc:/switch/... must read the same files on the TV
+        assert!(game_file_exported("sdmc/switch/game/data.bin", &md));
         let _ = fs::remove_dir_all(&dir);
     }
 
