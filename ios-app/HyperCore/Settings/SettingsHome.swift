@@ -874,7 +874,11 @@ struct KeysPage: View {
                 })
                 HStack(spacing: 10) {
                     CapsuleButton(title: "Importer prod.keys", symbol: "key", height: 48, font: 15) { importing = true }
-                    CapsuleButton(title: "SideStore", symbol: "arrow.down.app", kind: .secondary, height: 48, font: 15) { sideStoreCert.openSideStore() }
+                    if SideStoreCertImport.runsInLiveContainer {
+                        CapsuleButton(title: "LiveContainer (1 tap)", symbol: "shippingbox", kind: .secondary, height: 48, font: 15) { sideStoreCert.importFromLiveContainer(automatic: false) }
+                    } else {
+                        CapsuleButton(title: "SideStore", symbol: "arrow.down.app", kind: .secondary, height: 48, font: 15) { sideStoreCert.openSideStore() }
+                    }
                 }
                 if !sideStoreCert.lastMessage.isEmpty {
                     Text(sideStoreCert.lastMessage).font(Theme.body(12))
