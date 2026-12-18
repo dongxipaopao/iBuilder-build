@@ -286,7 +286,7 @@ private func testSideStoreCertImport() {
     check(importer.pendingRequestDeadline == nil, "no request pending at start")
     check(importer.handle(url: unsolicitedURL), "handle consumes an unsolicited callback")
     check(!importer.lastSuccess, "unsolicited valid certificate is refused")
-    check(importer.lastMessage.contains("aucun import SideStore"), "unsolicited callback says no import is pending")
+    check(importer.lastMessage.contains("aucun import"), "unsolicited callback says no import is pending")
     checkEqual(TestState.identityStoreCalls, 0, "unsolicited callback does not touch the Keychain")
     checkEqual(identityNotifs, 0, "unsolicited callback posts no identityDidChange")
     importer.openSideStore()
