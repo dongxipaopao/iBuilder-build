@@ -40,6 +40,7 @@ pub mod pyfmt;
 // generated file, kept exactly as its CPython generator writes it (rustfmt would reflow it, so a regeneration would not reproduce the committed text)
 #[rustfmt::skip]
 mod pytables;
+pub mod sdmc;
 pub mod store;
 pub mod xmod;
 pub mod zip;
