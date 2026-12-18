@@ -463,7 +463,7 @@ pub fn normalize(
         && free < need + MARGIN
     {
         return Err(format!(
-            "espace insuffisant : {} Mo nécessaires, {} Mo libres",
+            "空间不足：需要 {} MB，可用 {} MB",
             (need + MARGIN) >> 20,
             free >> 20
         ));
