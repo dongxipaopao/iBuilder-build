@@ -460,7 +460,7 @@ fn pack_relative(pack: &Path, docs: &Path) -> Result<String> {
         .strip_prefix(docs)
         .map_err(|_| {
             Error::Unsupported(format!(
-                "la bibliothèque de shaders {} n'est pas dans Documents",
+                "着色器库 {} 不在 Documents 内",
                 pack.display()
             ))
         })?
@@ -768,7 +768,7 @@ fn audit_tvos_export(names: &[String]) -> Vec<String> {
         .into_iter()
         .map(|file| {
             format!(
-                "audit tvOS : {file} est absent de l'IPA exportée ; l'export continue, mais l'écran d'accueil de la TV peut ne pas montrer l'icône ou le Top Shelf du jeu"
+                "tvOS 检查：{file} 不在导出的 IPA 内；导出继续，但电视主屏幕可能不显示游戏图标或 Top Shelf"
             )
         })
         .collect()
@@ -782,12 +782,12 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
             Ok(p)
         } else {
             Err(Error::Missing(format!(
-                "{what} est absent ({}) : construisez le jeu, puis exportez-le",
+                "{what}不存在（{}）：请先重新构建游戏，再导出",
                 p.display()
             )))
         }
     };
-    let src_info_path = need(req.app_bundle.join("Info.plist"), "l'Info.plist de l'app")?;
+    let src_info_path = need(req.app_bundle.join("Info.plist"), "应用的 Info.plist")?;
     let src_info = read_plist(&src_info_path)?;
     let exe_name = src_info
         .get("CFBundleExecutable")
@@ -1152,7 +1152,7 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
     // -- the rewritten modules
     let flat = need(
         docs.join("extract").join("flat"),
-        "les modules réécrits (extract/flat)",
+        "重写后的模块（extract/flat）",
     )?;
     for (rel, path, md) in walk(&flat)? {
         sizes.game += md.len();
@@ -1180,19 +1180,27 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
     // -- the shader library
     let mut shader_rows: Option<usize> = None;
     let pack_rel;
-    if req.include_shaders {
-        let pack = need(
-            req.shader_pack.to_path_buf(),
-            "la bibliothèque de shaders du jeu",
-        )?;
+    // A missing or empty shader library (stage 3 could not build one, e.g. a
+    // large XCI) no longer blocks the export outright: the IPA ships without
+    // shaders, the manifest says so, and the warning tells the person in
+    // Chinese to rebuild / import the pack. Exporting must not dead-end.
+    let pack_present = req.shader_pack.is_dir()
+        && fs::read_dir(req.shader_pack).map(|mut d| d.next().is_some()).unwrap_or(false);
+    let include_shaders = req.include_shaders && pack_present;
+    if req.include_shaders && !pack_present {
+        warnings.push(format!(
+            "着色器库缺失（{}）：构建未生成着色器库，本次先导出不含着色器的 IPA；游玩前请重新构建游戏生成着色器，或导入 <游戏ID>.shaders.tar",
+            req.shader_pack.display()
+        ));
+    }
+    if include_shaders {
+        let pack = req.shader_pack.to_path_buf();
         pack_rel = pack_relative(&pack, docs)?;
-        let mut pack_files = 0usize;
         for (rel, path, md) in walk(&pack)? {
             sizes.shaders += md.len();
             if is_shader_table(&rel, &md) {
                 sizes.shader_tables += md.len();
             }
-            pack_files += 1;
             entries.push(Entry {
                 name: format!("{g}pack/{rel}"),
                 mode: 0o100644,
@@ -1200,12 +1208,6 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
                 src: Src::File(path),
                 size: md.len(),
             });
-        }
-        if pack_files == 0 {
-            return Err(Error::Missing(format!(
-                "la bibliothèque de shaders {} est vide : construisez le jeu",
-                pack.display()
-            )));
         }
     } else {
         // « sans les shaders »: the library stays out, its small tables and the stamps go beside the manifest. A library that is not there is not an error
@@ -1240,13 +1242,13 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
                 });
             }
         }
-        warnings.push("export sans les shaders : la bibliothèque de shaders n'est pas dans l'IPA ; l'app exportée a besoin du fichier <identifiant>.shaders.tar fait par iBuilderNX (Fichiers › Sur mon iPhone › cette app) avant de jouer".into());
+        warnings.push("未包含着色器导出：着色器库不在 IPA 内，导出的应用游玩前需要 iBuilder 生成的 <游戏ID>.shaders.tar 文件（文件 › 我的 iPhone › 本应用）".into());
     }
 
     // -- the game's files
     let img = need(
         docs.join("extract").join("RomFS.img"),
-        "les fichiers du jeu (extract/RomFS.img)",
+        "游戏文件（extract/RomFS.img）",
     )?;
     let img_md = fs::metadata(&img).map_err(io_err("RomFS.img"))?;
     let mut magic = [0u8; 8];
@@ -1288,7 +1290,7 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
         sizes.romfs_omitted = omitted;
         romfs_kv.push(("romfs".into(), "absent".into()));
         romfs_kv.push(("romfs_omitted_bytes".into(), omitted.to_string()));
-        warnings.push("export sans RomFS.img : les fichiers du jeu ne sont pas dans l'IPA ; placez RomFS.img dans Fichiers › Sur mon iPhone › cette app (ou extract/RomFS.img) avant de jouer".into());
+        warnings.push("未包含 RomFS.img 导出：游戏文件不在 IPA 内，游玩前请把 RomFS.img 放到文件 › 我的 iPhone › 本应用（或 extract/RomFS.img）".into());
     } else {
         let effective_romfs = if req.include_romfs {
             &req.romfs
@@ -1360,7 +1362,7 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
                         if req.containers.iter().any(|c| !c.to_ascii_lowercase().ends_with(".nup")) { " (et prod.keys)" } else { "" }
                     ));
                 } else {
-                    warnings.push("le jeu n'est pas dans l'IPA : placez son conteneur (et prod.keys pour un .nsp/.xci) dans les Documents de l'app exportée".into());
+                    warnings.push("游戏本体不在 IPA 内：请把游戏容器（.nsp/.xci 还需 prod.keys）放到导出应用的 Documents".into());
                 }
             }
             _ => {
@@ -1411,7 +1413,7 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
     kv("framework_id", &text_kv(&stamp, "framework_id"));
     kv("game", &text_kv(&stamp, "game"));
     kv("shader_pack", &pack_rel);
-    if req.include_shaders {
+    if include_shaders {
         kv("shaders", "present");
     } else {
         // the player reads these rows to tell the person what is missing and how much (`ExportedGame.shadersAbsent`)
