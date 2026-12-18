@@ -950,6 +950,12 @@ struct ExportSheet: View {
                 .disabled(!canExport)
                 .accessibilityIdentifier("export-go")
             }
+            if !canExport, let reason = exportBlockReason {
+                Text(reason)
+                    .font(Theme.body(11))
+                    .foregroundStyle(Theme.warn)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(.horizontal, Theme.inset)
         .padding(.vertical, 10)
@@ -960,6 +966,17 @@ struct ExportSheet: View {
 
     private var totals: (total: Int64, needed: Int64) {
         export.plan?.totals(embedding: embed, withoutShaders: withoutShaders, withoutRomfs: withoutRomfs) ?? (0, 0)
+    }
+
+    /// Why the export button is grey, in Chinese, instead of a silent disabled button.
+    private var exportBlockReason: String? {
+        if export.plan == nil { return "导出计划未就绪：游戏可能未构建成功或构建出错，先看构建日志重新构建。" }
+        if export.running || export.preparing { return "导出准备中…" }
+        if chain.running { return "构建进行中，构建完成后再导出。" }
+        if signing != .adhoc && !identity { return "未导入证书：先导入证书，或改用临时签名导出。" }
+        if Engine.freeBytes < totals.needed + (64 << 20) { return "手机空间不足：清理空间后再导出。" }
+        if withoutRomfs && export.plan?.romfsKind == "descriptor2" && !Engine.keysPresent { return "缺少 prod.keys：导入 prod.keys 后再导出。" }
+        return nil
     }
 
     private var canExport: Bool {
