@@ -396,6 +396,7 @@
 "Cet export est volumineux" = "此导出文件很大";
 "Cet écran va à 120 Hz : 40 images par seconde y sont régulières (une image sur trois) et chauffent moins que 60." = "此屏幕为 120 Hz：40 帧在上面运行稳定（每三个刷新显示一帧），发热比 60 帧更少。";
 "Cette app est un lecteur exporté : il n'y a rien à exporter." = "此 App 是导出的播放器：没有可导出的内容。";
+"Cette archive est chiffrée. Entre le mot de passe pour continuer l'import." = "这个压缩包已加密，输入密码后继续导入。";
 "Cette empreinte commence ou finit comme celle de « %@ » sans être la même. C'est typique d'une clé fabriquée pour ressembler à une autre quand on ne regarde que les extrémités : compare l'empreinte ENTIÈRE." = "此指纹的开头或结尾与「%@」的相同，但并不是同一个。这是伪造密钥的典型手法：让它只看两端时与另一个相似。请比较完整的指纹。";
 "Cette installation ne permet pas l'ouverture sur place" = "此安装方式不支持就地打开";
 "Chaque exécutable est signé avec le .p12 importé." = "每个可执行文件都用导入的 .p12 签名。";
@@ -910,6 +911,8 @@
 "Monter %@" = "上移 %@";
 "Mot de passe" = "密码";
 "Mot de passe (enregistré : laisser vide pour le garder)" = "密码（已保存：留空则保持不变）";
+"Mot de passe de l'archive" = "压缩包密码";
+"Mot de passe incorrect, réessaie." = "密码错误，请重试。";
 "Moteur" = "引擎";
 "Moteur %@ supprimé : %@." = "已删除引擎 %1$@：%2$@。";
 "Moteur & espace" = "引擎与空间";
@@ -1043,7 +1046,7 @@
 "Portable : moins de chauffe et meilleure autonomie" = "掌机：发热更低，续航更长";
 "Portée de la préparation" = "预处理范围";
 "Pour jouer dans iBuilderNX" = "用于在 iBuilderNX 中游玩";
-"Pour les portages maison : le dossier switch/ de la carte SD, lu par le jeu comme sdmc:/switch/… Importe le dossier switch, le dossier qui le contient, ou le zip du portage." = "自制移植版专用：内存卡根目录的 switch/ 文件夹，游戏按 sdmc:/switch/… 读取。可导入 switch 文件夹、包含它的文件夹，或整包 zip。";
+"Pour les portages maison : le dossier switch/ de la carte SD, lu par le jeu comme sdmc:/switch/… Importe le dossier switch, le dossier qui le contient, ou l'archive du portage (zip/rar)." = "自制移植版专用：内存卡根目录的 switch/ 文件夹，游戏按 sdmc:/switch/… 读取。可导入 switch 文件夹、包含它的文件夹，或整包压缩包（zip/rar）。";
 "Premier lancement de ce jeu sur cet %@ : il compile ses shaders une seule fois. Les lancements suivants prennent quelques secondes." = "这是该游戏在这台 %@ 上的首次启动：它只会编译一次着色器。之后的启动只需几秒钟。";
 "Preuves memoryless" = "Memoryless 证据";
 "Priorité" = "优先级";
@@ -1176,7 +1179,7 @@
 "Rien ne l'y oblige : son moteur est celui de cette version." = "没有必要：它的引擎就是当前版本的引擎。";
 "Rien pour l'instant." = "暂时没有内容。";
 "Rien à construire" = "没有可构建的内容";
-"Rien à importer : choisis le NSP et le dossier switch ensemble, ou le zip du portage (NSP + switch/)." = "没有可导入的内容：请同时选择 NSP 和 switch 文件夹，或选择整包 zip（NSP + switch/）。";
+"Rien à importer : choisis le NSP et le dossier switch ensemble, ou l'archive du portage (zip/rar, NSP + switch/)." = "没有可导入的内容：请同时选择 NSP 和 switch 文件夹，或选择整包压缩包（zip/rar，NSP + switch/）。";
 "Rien à optimiser pour le moment." = "目前没有可优化的内容。";
 "Rien à reconstruire : les patchs actifs sont à jour." = "无需重新构建：已启用的补丁均为最新。";
 "Rien, FPS seul ou HUD complet" = "关闭、仅帧率或完整 HUD";
