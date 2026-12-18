@@ -248,7 +248,7 @@ struct SettingsView: View {
                                         sideStoreCert.openSideStore()
                                     }
                                 } label: {
-                                    Label(SideStoreCertImport.runsInLiveContainer ? "LiveContainer (1 tap)" : "SideStore (1 tap)", systemImage: SideStoreCertImport.runsInLiveContainer ? "shippingbox" : "arrow.down.app")
+                                    Label("导入证书（一键）", systemImage: "arrow.down.app")
                                         .font(.hyper(12, .semibold))
                                         .frame(maxWidth: .infinity).padding(.vertical, 9)
                                         .background(RoundedRectangle(cornerRadius: 12).fill(Theme.tint.opacity(0.22)))
