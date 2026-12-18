@@ -625,6 +625,12 @@ final class ChainRunner: ObservableObject {
                     let coldName = game?.name ?? self.currentContainer.map { Shelf.clean(URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent) } ?? gid
                     if AppSettings.bool("auto_shader_prep", default: true) {
                         Task { @MainActor in
+                            // Let the build's memory settle first: starting Metal
+                            // shader preparation in the same breath as the chain
+                            // finishing could jetsam the app right after a
+                            // successful build (Super Impossible Road).
+                            try? await Task.sleep(nanoseconds: 5_000_000_000)
+                            RunJournal.app("build done: auto shader prep plan for \(gid)")
                             let plan = await ShaderPrep.shared.planNow(gid)
                             if plan.total > 0 && !ShaderPrep.shared.isComplete(plan) {
                                 let scope = ShaderPrep.shared.defaultScope(plan)
@@ -647,6 +653,7 @@ final class ChainRunner: ObservableObject {
                     : (statusText.isEmpty ? String(localized: "code \(rc)") : String(localized: "code \(rc) · \(statusText.replacingOccurrences(of: "\n", with: " "))"))
                 self.stageText = rc == 0 ? String(localized: "terminé") : rc == 75 ? String(localized: "prêt à continuer") : String(localized: "arrêté")
                 self.running = false
+                RunJournal.app("build done: completion rc=\(rc)")
                 self.cleanupBuildResources(success: rc == 0)
                 self.lastRunLog = RunJournal.tail(RunJournal.chainLog, bytes: 64 * 1024)
             }
