@@ -1,4 +1,5 @@
 "# 2. le verdict : ab-check lit les PNG et log.txt du moteur (patch 0544) lui-même —\n#    la dernière passe complète, B = frame N, A1/A2 = N+1/N+2, la couverture de B et A1" = "# 2. 判定：ab-check 自行读取引擎的 PNG 和 log.txt（补丁 0544）——\n#    最近一次完整的一轮，B = 第 N 帧，A1/A2 = N+1/N+2，B 与 A1 的覆盖范围";
+"%@ %lld%% (%@ / %@)" = "%@ %lld%%（%@ / %@）";
 "%@ (%@, %@) · thermique %@" = "%@（%@，%@）· 温控 %@";
 "%@ (c'est un jeu de base, pas une mise à jour)" = "%@（这是基础游戏，不是更新）";
 "%@ (il appartient à un autre jeu)" = "%@（它属于另一个游戏）";
@@ -15,8 +16,10 @@
 "%@ : 1 fichier gardé." = "%@：保留了 1 个文件。";
 "%@ : DLC d'un autre jeu (%@), pas de ce jeu (%@)." = "%@：这是另一个游戏（%@）的 DLC，不属于此游戏（%@）。";
 "%@ : aucun contenu additionnel dedans (ce n'est pas un fichier de DLC)." = "%@：其中没有附加内容（这不是 DLC 文件）。";
+"%@ : aucun dossier switch dans le même dossier, importé comme un NSP ordinaire. Si le portage a un dossier switch, ajoute-le depuis la page du jeu." = "%@：同目录下没有 switch 文件夹，已按普通 NSP 导入。如果这个移植版有 switch 文件夹，请在游戏详情页添加。";
 "%@ : clonage impossible (%@) et trop gros pour être copié" = "%@：无法克隆（%@），且文件太大，无法复制";
 "%@ : erreur %d (%@)" = "%@：错误 %d（%@）";
+"%@ : ni jeu ni dossier switch dedans, rien à importer." = "%@：里面既没有游戏也没有 switch 文件夹，无可导入。";
 "%@ : prêt à jouer." = "%@：已可游玩。";
 "%@ : étape 2 terminée, appuie pour continuer les shaders." = "%@：第 2 阶段完成，轻点以继续着色器。";
 "%@ Rien n'a été remplacé." = "%@ 未替换任何内容。";
@@ -221,6 +224,7 @@
 "Ajouter un fichier de jeu…" = "添加游戏文件…";
 "Ajouter un jeu" = "添加游戏";
 "Ajouter un mod…" = "添加 Mod…";
+"Ajouter un portage (NSP + dossier switch)…" = "添加移植版（NSP + switch 文件夹）…";
 "Ajouter une NAS" = "添加 NAS";
 "Ajouter une NAS…" = "添加 NAS…";
 "Ajouter une clé" = "添加密钥";
@@ -276,6 +280,7 @@
 "Aucun .p12 importé : Réglages › Certificat. L'export le demandera." = "尚未导入 .p12：「设置」›「证书」。导出时会要求提供。";
 "Aucun Amiibo posé sur le lecteur." = "读卡器上没有 Amiibo。";
 "Aucun DLC attaché" = "未附加任何 DLC";
+"Aucun dossier switch choisi : ajoute-le depuis la page du jeu, ou choisis le NSP et le dossier switch ensemble." = "未选择 switch 文件夹：请在游戏详情页添加，或同时选择 NSP 和 switch 文件夹。";
 "Aucun fichier ab_shot_*.png ni log.txt dans Documents." = "Documents 中没有 ab_shot_*.png 或 log.txt 文件。";
 "Aucun fichier de jeu : ce dossier ne contient ni .nsp, .xci, .nsz ou .nup, ni à sa racine ni un dossier plus bas." = "没有游戏文件：此文件夹中没有 .nsp、.xci、.nsz 或 .nup，其根目录和下级文件夹中也没有。";
 "Aucun fichier. Dépose un .nup, .nsp, .xci ou .nsz dans games/ : la chaîne le lit elle-même, et le RomFS d'un .nsp/.xci y reste (DirectArchive)." = "没有文件。将 .nup、.nsp、.xci 或 .nsz 放入 games/：工具链会自行读取，.nsp/.xci 的 RomFS 保留在原处（DirectArchive）。";
@@ -517,6 +522,8 @@
 "Dossier indisponible avec cette signature : dépose dans Fichiers" = "此签名下无法使用文件夹：请放入「文件」";
 "Dossier parent (..)" = "上级文件夹 (..)";
 "Dossier refusé : iOS n'a pas donné de signet pour « %@ »." = "文件夹被拒绝：iOS 没有提供「%@」的书签。";
+"Dossier switch (sdmc)…" = "switch 文件夹（sdmc）…";
+"Dossier switch attaché à %@ : %lld fichier(s)." = "switch 文件夹已挂到 %@：%lld 个文件。";
 "Dossiers : iCloud, Fichiers" = "文件夹：iCloud、文件";
 "Dossiers locaux & iCloud" = "本地文件夹与 iCloud";
 "Double la fluidité (30 → 60 ou 60 → 120 images/s sur écran 120 Hz) en interpolant une image intermédiaire." = "通过插值生成中间帧将流畅度翻倍（30 → 60，或在 120 Hz 屏幕上达到 60 → 120 帧/秒）。";
@@ -580,6 +587,7 @@
 "Erreurs et avertissements seulement" = "仅错误和警告";
 "Espace des moteurs gardés" = "保留的引擎所占空间";
 "Espace disque" = "磁盘空间";
+"Espace insuffisant : il faut environ %@ de libre, il manque %@ (libre : %@). Libère de l'espace puis réimporte ; rien n'a été écrit." = "空间不足：需要约 %@ 可用空间，还差 %@（当前可用 %@）。清理空间后再导入，本次未写入任何文件。";
 "Espace juste" = "空间不足";
 "Espace libre insuffisant" = "可用空间不足";
 "Espace par jeu" = "每个游戏的空间";
@@ -616,6 +624,7 @@
 "Expérimental, gain non mesuré : évite de recréer les textures libérées par le jeu. Peut causer des artefacts." = "实验性，收益未测量：避免重建游戏已释放的纹理。可能导致画面异常。";
 "Extraction (jeu décompressé)" = "解压（已解压的游戏）";
 "Extraction (partagée)" = "解压（共享）";
+"Extraction du jeu…" = "正在提取游戏…";
 "Extraction temporaire" = "临时解压目录";
 "FPS" = "帧率";
 "FPS +%lld %%" = "帧率 +%lld %%";
@@ -692,6 +701,9 @@
 "Image complète autonome copiée dans l'IPA (sans prod.keys)." = "完整独立镜像已复制进 IPA（无需 prod.keys）。";
 "Images par seconde" = "帧率";
 "Import SideStore refusé (code %lld)." = "SideStore 导入被拒绝（代码 %lld）。";
+"Import du dossier switch impossible : %@" = "switch 文件夹导入失败：%@";
+"Import du dossier switch impossible : le jeu n'est pas encore reconnu, ajoute le dossier switch depuis la page du jeu." = "switch 文件夹导入失败：游戏尚未被识别，请在游戏详情页添加 switch 文件夹。";
+"Import du dossier switch…" = "正在导入 switch 文件夹…";
 "Import du pack impossible : %@" = "无法导入着色器包：%@";
 "Import du pack impossible : le nom doit être « <identifiant du titre>.shaders.tar »." = "无法导入着色器包：文件名必须是「<标题 ID>.shaders.tar」。";
 "Import en cours… %lld %%" = "正在导入… %lld %%";
@@ -730,6 +742,7 @@
 "Je serai prévenu" = "我会收到通知";
 "Jeu" = "游戏";
 "Jeu absent : %@" = "游戏缺失：%@";
+"Jeu ajouté : %@." = "游戏已添加：%@。";
 "Jeu exportable" = "可导出的游戏";
 "Jeu seul" = "仅游戏";
 "Jeux" = "游戏";
@@ -792,6 +805,7 @@
 "Le jeu construit est introuvable : relance un build." = "找不到已构建的游戏：请重新构建。";
 "Le jeu démarre, mais rien n'indique encore une préparation de shaders." = "游戏正在启动，但目前没有任何迹象表明正在准备着色器。";
 "Le jeu démarre." = "游戏正在启动。";
+"Le jeu est ajouté, mais son identifiant est encore inconnu : le dossier switch est gardé et sera attaché dès que le jeu sera reconnu (après l'import ou le build). Tu peux aussi l'ajouter depuis la page du jeu." = "游戏已添加，但还读不到它的 title id：switch 文件夹已保留，游戏被识别后（导入或构建后）会自动挂上。也可以在游戏详情页手动添加。";
 "Le jeu n'a pas démarré" = "游戏未能启动";
 "Le jeu n'a pas pu démarrer (code %d) : relance un build si cela se répète." = "游戏无法启动（代码 %d）：如果反复出现，请重新构建。";
 "Le jeu n'a pas pu être préparé : %@" = "无法准备游戏：%@";
@@ -1029,6 +1043,7 @@
 "Portable : moins de chauffe et meilleure autonomie" = "掌机：发热更低，续航更长";
 "Portée de la préparation" = "预处理范围";
 "Pour jouer dans iBuilderNX" = "用于在 iBuilderNX 中游玩";
+"Pour les portages maison : le dossier switch/ de la carte SD, lu par le jeu comme sdmc:/switch/… Importe le dossier switch, le dossier qui le contient, ou le zip du portage." = "自制移植版专用：内存卡根目录的 switch/ 文件夹，游戏按 sdmc:/switch/… 读取。可导入 switch 文件夹、包含它的文件夹，或整包 zip。";
 "Premier lancement de ce jeu sur cet %@ : il compile ses shaders une seule fois. Les lancements suivants prennent quelques secondes." = "这是该游戏在这台 %@ 上的首次启动：它只会编译一次着色器。之后的启动只需几秒钟。";
 "Preuves memoryless" = "Memoryless 证据";
 "Priorité" = "优先级";
@@ -1161,6 +1176,7 @@
 "Rien ne l'y oblige : son moteur est celui de cette version." = "没有必要：它的引擎就是当前版本的引擎。";
 "Rien pour l'instant." = "暂时没有内容。";
 "Rien à construire" = "没有可构建的内容";
+"Rien à importer : choisis le NSP et le dossier switch ensemble, ou le zip du portage (NSP + switch/)." = "没有可导入的内容：请同时选择 NSP 和 switch 文件夹，或选择整包 zip（NSP + switch/）。";
 "Rien à optimiser pour le moment." = "目前没有可优化的内容。";
 "Rien à reconstruire : les patchs actifs sont à jour." = "无需重新构建：已启用的补丁均为最新。";
 "Rien, FPS seul ou HUD complet" = "关闭、仅帧率或完整 HUD";
@@ -1642,6 +1658,7 @@
 "sortie du jeu" = "游戏退出";
 "stockage, signature, preuves" = "存储、签名、验证";
 "surface Metal absente : le jeu n'a pas démarré" = "缺少 Metal 表面：游戏未能启动";
+"switch importé : %lld fichier(s) (%@) dans sdmc/switch. Le jeu les lit comme sdmc:/switch/… ; l'export IPA les emporte." = "switch 已导入：%lld 个文件（%@）到 sdmc/switch。游戏按 sdmc:/switch/… 读取；导出 IPA 会一并带上。";
 "sérieux" = "严重";
 "tables du commit %@" = "提交 %@ 的表";
 "terminé" = "已完成";
