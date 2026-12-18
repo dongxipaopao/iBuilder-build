@@ -91,30 +91,7 @@ struct BuildView: View {
         .fileImporter(isPresented: $pickFolder, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result { folderSheet = FolderImportModel(folder: url) }
         }
-        // a homebrew port from the Build tab too (same entry as the Library): whole-package
-        // archive (zip/rar)/folder or NSP + switch/ together, progress and errors via the notice
-        .safeFileImporter(isPresented: $pickPortage, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
-            guard case .success(let urls) = result, !urls.isEmpty else { return }
-            importPortage(urls, password: "")
-        }
-        .alert("Mot de passe de l'archive", isPresented: Binding(
-            get: { portagePasswordURLs != nil },
-            set: { if !$0 { portagePasswordURLs = nil } }
-        )) {
-            SecureField("Mot de passe", text: $portagePasswordText)
-            Button("Continuer") {
-                if let urls = portagePasswordURLs {
-                    let password = portagePasswordText
-                    portagePasswordURLs = nil
-                    importPortage(urls, password: password)
-                }
-            }
-            Button("Annuler", role: .cancel) { portagePasswordURLs = nil }
-        } message: {
-            Text(portagePasswordWrong
-                ? "Mot de passe incorrect, réessaie."
-                : "Cette archive est chiffrée. Entre le mot de passe pour continuer l'import.")
-        }
+        .modifier(PortageImportModifier(pickPortage: $pickPortage, passwordURLs: $portagePasswordURLs, passwordText: $portagePasswordText, passwordWrong: $portagePasswordWrong, onImport: { urls, pw in importPortage(urls, password: pw) }))
         .sheet(item: $folderSheet) { model in FolderImportSheet(model: model).environmentObject(sources).environmentObject(library) }
         .sheet(isPresented: $showLog) { BuildLogSheet().environmentObject(chain) }
         .sheet(isPresented: $showCompatible) { CompatibleGamesView().environmentObject(library).environmentObject(chain) }
@@ -1200,5 +1177,41 @@ struct FolderImportSheet: View {
         let total = chosenFiles.reduce(Int64(0)) { $0 + $1.size }
         if model.chosen.count == 1 { return String(localized: "1 coché · \(byteText(total)). Cloné, pas copié, quand il est sur le stockage de cet \(DeviceCompat.deviceWord).") }
         return String(localized: "\(model.chosen.count) cochés · \(byteText(total)). Cloné, pas copié, quand ils sont sur le stockage de cet \(DeviceCompat.deviceWord).")
+    }
+}
+
+/// The Build tab's homebrew-port picker + archive password prompt, as its own modifier so the
+/// main body's expression stays type-checkable.
+private struct PortageImportModifier: ViewModifier {
+    @Binding var pickPortage: Bool
+    @Binding var passwordURLs: [URL]?
+    @Binding var passwordText: String
+    @Binding var passwordWrong: Bool
+    let onImport: ([URL], String) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .safeFileImporter(isPresented: $pickPortage, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+                guard case .success(let urls) = result, !urls.isEmpty else { return }
+                onImport(urls, "")
+            }
+            .alert("Mot de passe de l'archive", isPresented: Binding(
+                get: { passwordURLs != nil },
+                set: { if !$0 { passwordURLs = nil } }
+            )) {
+                SecureField("Mot de passe", text: $passwordText)
+                Button("Continuer") {
+                    if let urls = passwordURLs {
+                        let password = passwordText
+                        passwordURLs = nil
+                        onImport(urls, password)
+                    }
+                }
+                Button("Annuler", role: .cancel) { passwordURLs = nil }
+            } message: {
+                Text(passwordWrong
+                    ? "Mot de passe incorrect, réessaie."
+                    : "Cette archive est chiffrée. Entre le mot de passe pour continuer l'import.")
+            }
     }
 }
