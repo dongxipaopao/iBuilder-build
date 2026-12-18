@@ -2338,3 +2338,4 @@
 "Réponse %@ illisible ou certificat vide." = "Unreadable %@ response or empty certificate.";
 "URL %@ invalide." = "Invalid %@ URL.";
 "Certificat refusé : équipe %@, pas celle de l'app (%@). Une autre app a répondu à la place de %@ ; le certificat actuel est conservé." = "Certificate refused: team %@, not the app's team (%@). Another app answered instead of %@; the current certificate is kept.";
+"Import du portage en cours…" = "Importing the port…";
