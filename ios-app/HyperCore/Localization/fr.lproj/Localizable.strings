@@ -237,6 +237,7 @@
 /* Library/GameSheet.swift */
 "%lld désactivés" = "%lld désactivés";
 
+"%@ : aucun dossier switch dans le même dossier, importé comme un NSP ordinaire. Si le portage a un dossier switch, ajoute-le depuis la page du jeu." = "%@ : aucun dossier switch dans le même dossier, importé comme un NSP ordinaire. Si le portage a un dossier switch, ajoute-le depuis la page du jeu.";
 /* Library/AirStatusCard.swift */
 "%lld en .metallib sur %lld" = "%lld en .metallib sur %lld";
 
@@ -2205,6 +2206,7 @@
 "Entrée" = "Entrée";
 
 /* Engine/SourceTransfers.swift */
+"Dossier switch (sdmc)…" = "Dossier switch (sdmc)…";
 "Envoi" = "Envoi";
 
 /* Engine/SourceTransfers.swift */
@@ -2415,6 +2417,7 @@
 "Faire confiance et se connecter" = "Faire confiance et se connecter";
 
 /* Settings/EnginePublishers.swift */
+"Ajouter un portage (NSP + dossier switch)…" = "Ajouter un portage (NSP + dossier switch)…";
 "Faire confiance à cet éditeur ?" = "Faire confiance à cet éditeur ?";
 
 /* Library/GameSheet.swift */
@@ -2838,6 +2841,7 @@
 "Jeu exportable" = "Jeu exportable";
 
 /* Library/CompanionChoiceSheet.swift */
+"Jeu ajouté : %@." = "Jeu ajouté : %@.";
 "Jeu seul" = "Jeu seul";
 
 /* Settings/SettingsHome.swift */
@@ -3048,6 +3052,7 @@
 "Le garder" = "Le garder";
 
 /* App/RootView.swift */
+"Import du dossier switch impossible : %@" = "Import du dossier switch impossible : %@";
 "Le jeu" = "Le jeu";
 
 /* System/CrashDoctor.swift */
@@ -3156,6 +3161,7 @@
 "Le moteur %@ reste en place : la partie précédente ne permet pas de conclure." = "Le moteur %@ reste en place : la partie précédente ne permet pas de conclure.";
 
 /* System/DecisionJournalLogic.swift */
+"Import du dossier switch…" = "Import du dossier switch…";
 "Le moteur actif %@ (%@) a été chargé." = "Le moteur actif %@ (%@) a été chargé.";
 
 /* Engine/FrameworkCheck.swift */
@@ -4104,6 +4110,7 @@
 "Preuves memoryless" = "Preuves memoryless";
 
 /* Library/ShaderPrepViews.swift */
+"Pour les portages maison : le dossier switch/ de la carte SD, lu par le jeu comme sdmc:/switch/… Importe le dossier switch, le dossier qui le contient, ou le zip du portage." = "Pour les portages maison : le dossier switch/ de la carte SD, lu par le jeu comme sdmc:/switch/… Importe le dossier switch, le dossier qui le contient, ou le zip du portage.";
 "Priorité" = "Priorité";
 
 /* Library/FlagDoctorCard.swift */
@@ -4737,6 +4744,7 @@
 "Réponse illisible du noyau." = "Réponse illisible du noyau.";
 
 /* Settings/SettingsHome.swift */
+"Le jeu est ajouté, mais son identifiant est encore inconnu : le dossier switch est gardé et sera attaché dès que le jeu sera reconnu (après l'import ou le build). Tu peux aussi l'ajouter depuis la page du jeu." = "Le jeu est ajouté, mais son identifiant est encore inconnu : le dossier switch est gardé et sera attaché dès que le jeu sera reconnu (après l'import ou le build). Tu peux aussi l'ajouter depuis la page du jeu.";
 "Réseau local" = "Réseau local";
 
 /* Build/BuildToolsView.swift */
@@ -4845,6 +4853,7 @@
 "Ses fichiers de mémoire peuvent prendre jusqu'à %@ et il ne reste que %@ de libre : le jeu s'arrête s'il reste moins de 2 Go." = "Ses fichiers de mémoire peuvent prendre jusqu'à %@ et il ne reste que %@ de libre : le jeu s'arrête s'il reste moins de 2 Go.";
 
 /* Library/ModsSheet.swift */
+"Extraction du jeu…" = "Extraction du jeu…";
 "Ses fichiers sont retirés de cet %@. L'archive ou le dossier d'où il vient n'est pas touché." = "Ses fichiers sont retirés de cet %@. L'archive ou le dossier d'où il vient n'est pas touché.";
 
 /* Engine/Sources.swift */
@@ -4947,6 +4956,7 @@
 "Snapshot illisible ou abîmé : rien n'a été remplacé." = "Snapshot illisible ou abîmé : rien n'a été remplacé.";
 
 /* Settings/SettingsView.swift */
+"Dossier switch attaché à %@ : %lld fichier(s)." = "Dossier switch attaché à %@ : %lld fichier(s).";
 "Snapshot impossible : le dossier save est absent." = "Snapshot impossible : le dossier save est absent.";
 
 /* Settings/SettingsView.swift */
@@ -5580,6 +5590,7 @@
 "au %@" = "au %@";
 
 /* Library/DLCSheet.swift */
+"Import du dossier switch impossible : le jeu n'est pas encore reconnu, ajoute le dossier switch depuis la page du jeu." = "Import du dossier switch impossible : le jeu n'est pas encore reconnu, ajoute le dossier switch depuis la page du jeu.";
 "aucun" = "aucun";
 
 /* Library/SaveTimeline.swift */
@@ -5618,6 +5629,7 @@
 /* System/FlagDoctor.swift */
 "avec %@, sans %@" = "avec %@, sans %@";
 
+"%@ : ni jeu ni dossier switch dedans, rien à importer." = "%@ : ni jeu ni dossier switch dedans, rien à importer.";
 /* System/FlagDoctor.swift */
 "avec tous les réglages expérimentaux" = "avec tous les réglages expérimentaux";
 
@@ -5790,6 +5802,7 @@
 "déjà là" = "déjà là";
 
 /* Library/ShaderPrepViews.swift */
+"Aucun dossier switch choisi : ajoute-le depuis la page du jeu, ou choisis le NSP et le dossier switch ensemble." = "Aucun dossier switch choisi : ajoute-le depuis la page du jeu, ou choisis le NSP et le dossier switch ensemble.";
 "déjà préparées : %@" = "déjà préparées : %@";
 
 /* Engine/ChainRunner.swift */
@@ -6356,6 +6369,7 @@
 /* Settings/SettingsView.swift */
 "snapshots · Exports" = "snapshots · Exports";
 
+"%@ %lld%% (%@ / %@)" = "%@ %lld%% (%@ / %@)";
 /* Engine/Sources.swift */
 "son signet est introuvable : retire ce dossier et ajoute-le à nouveau" = "son signet est introuvable : retire ce dossier et ajoute-le à nouveau";
 
@@ -6372,6 +6386,7 @@
 "sur l'%@, pas construit" = "sur l'%@, pas construit";
 
 /* Engine/ChainRunner.swift */
+"Espace insuffisant : il faut environ %@ de libre, il manque %@ (libre : %@). Libère de l'espace puis réimporte ; rien n'a été écrit." = "Espace insuffisant : il faut environ %@ de libre, il manque %@ (libre : %@). Libère de l'espace puis réimporte ; rien n'a été écrit.";
 "surface Metal absente : le jeu n'a pas démarré" = "surface Metal absente : le jeu n'a pas démarré";
 
 /* Engine/PerfLog.swift */
@@ -6411,6 +6426,7 @@
 "via 2×" = "via 2×";
 
 /* Engine/LogPane.swift */
+"switch importé : %lld fichier(s) (%@) dans sdmc/switch. Le jeu les lit comme sdmc:/switch/… ; l'export IPA les emporte." = "switch importé : %lld fichier(s) (%@) dans sdmc/switch. Le jeu les lit comme sdmc:/switch/… ; l'export IPA les emporte.";
 "vide" = "vide";
 
 /* Engine/Engine.swift */
@@ -6423,6 +6439,7 @@
 "voir le log" = "voir le log";
 
 /* Library/GameSheet.swift */
+"Rien à importer : choisis le NSP et le dossier switch ensemble, ou le zip du portage (NSP + switch/)." = "Rien à importer : choisis le NSP et le dossier switch ensemble, ou le zip du portage (NSP + switch/).";
 "voir les logs" = "voir les logs";
 
 /* Settings/MemorylessCard.swift */
