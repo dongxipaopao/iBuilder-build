@@ -495,7 +495,8 @@ pub fn set_alias_size(ctx: &Ctx) -> Option<i128> {
     let grown_reserve = reserve - alias + want;
     ctx.env.set("DM_ALIAS_SIZE", &format!("{want:#x}"));
     ctx.env.set("DM_PROF_MEM_ALIAS", &format!("{want:#x}"));
-    ctx.env.set("DM_PROF_MEM_RESERVE", &format!("{grown_reserve:#x}"));
+    ctx.env
+        .set("DM_PROF_MEM_RESERVE", &format!("{grown_reserve:#x}"));
     // The host's partition comes from profile.tsv: grow its alias/reserve rows to match, or a host that does not expand from DM_ALIAS_SIZE (tvOS) keeps the
     // profile's alias. profile.tsv is rendered again from the game table on a later launch, so this is idempotent per boot.
     if let Ok(text) = read_text(&profile) {
@@ -600,10 +601,12 @@ pub fn check_address_space(ctx: &Ctx) -> Option<SpaceCheck> {
     })
 }
 
-/// `set_game_env`: the folders the engine's own iOS front makes and names before the guest runs (dm/ios/Sources/main.m set_data_env): DM_SAVE and DM_TEMP, under
-/// `Documents/games/<title id>/` (Documents/ itself when the profile names no title). Without DM_SAVE the host does not answer "no save data": h_fs_MountSave calls
-/// die() the moment the game mounts its save (device runs of 2026-11-17, pids 8546 and 8549). The folders are created here: the engine mkdirs a missing save only for
-/// the read-only mount. A value already in the environment wins (a harness may point somewhere else).
+/// `set_game_env`: the folders the engine's own iOS front makes and names before the guest runs (dm/ios/Sources/main.m set_data_env): DM_SAVE, DM_TEMP and
+/// DM_SDCARD, under `Documents/games/<title id>/` (Documents/ itself when the profile names no title). Without DM_SAVE the host does not answer "no save data":
+/// h_fs_MountSave calls die() the moment the game mounts its save (device runs of 2026-11-17, pids 8546 and 8549). DM_SDCARD is the SD card a homebrew port
+/// mounts (`nn::fs::MountSdCard` in the host's hle_fs.c): its `switch/` folder lives in `games/<title id>/sdmc/switch/`, isolated per game, imported by
+/// `ibuilder-mods` `sdmc` and carried by an IPA export. The folders are created here: the engine mkdirs a missing save only for the read-only mount. A value
+/// already in the environment wins (a harness may point somewhere else).
 pub fn set_game_env(ctx: &Ctx) {
     let profile = ctx.cfg.get_or("profile", "");
     let tid = if profile.is_empty() {
@@ -648,14 +651,18 @@ pub fn set_game_env(ctx: &Ctx) {
     // already set (a harness, env.txt), keeps the host's own choice; once "Prepare the shaders" has compiled the game's libraries nothing is waited for either way.
     set_pso_nowait(ctx);
     set_pso_prepare_percent(ctx);
-    for (var, leaf) in [("DM_SAVE", "save"), ("DM_TEMP", "temp")] {
+    for (var, leaf) in [
+        ("DM_SAVE", "save"),
+        ("DM_TEMP", "temp"),
+        ("DM_SDCARD", "sdmc"),
+    ] {
         if let Some(have) = ctx.env.get(var).filter(|s| !s.is_empty()) {
             ctx.log(&format!("game env: {var} was already set to {have}"));
             continue;
         }
         let path = base.join(leaf);
         if let Err(e) = fs::create_dir_all(&path) {
-            ctx.log(&format!("game env: could not create {} for {var} ({e}) -- the guest will abort when it mounts its save", path.display()));
+            ctx.log(&format!("game env: could not create {} for {var} ({e}) -- the guest will abort when it mounts that folder", path.display()));
             continue;
         }
         ctx.env.set(var, &path.to_string_lossy());
