@@ -875,7 +875,7 @@ struct KeysPage: View {
                 HStack(spacing: 10) {
                     CapsuleButton(title: "Importer prod.keys", symbol: "key", height: 48, font: 15) { importing = true }
                     CapsuleButton(title: "导入证书（一键）", symbol: "arrow.down.app", kind: .secondary, height: 48, font: 15) {
-                        if SideStoreCertImport.runsInLiveContainer {
+                        if SideStoreCertImport.runsInLiveContainer || SideStoreCertImport.liveContainerCertificate() != nil {
                             sideStoreCert.importFromLiveContainer(automatic: false)
                         } else {
                             sideStoreCert.openSideStore()
