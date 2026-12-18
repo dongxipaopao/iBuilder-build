@@ -2339,3 +2339,8 @@
 "URL %@ invalide." = "无效的 %@ URL。";
 "Certificat refusé : équipe %@, pas celle de l'app (%@). Une autre app a répondu à la place de %@ ; le certificat actuel est conservé." = "证书已拒绝：团队 %@，不是本应用的团队（%@）。是另一款应用代替 %@ 响应了；当前证书保持不变。";
 "Import du portage en cours…" = "正在导入移植版…";
+"Mods & Fichiers" = "Mod 与文件";
+"Ajouté : %@" = "已添加：%@";
+"Jeu ajouté : %@." = "已添加游戏：%@。";
+"lecture impossible : %@" = "无法读取：%@";
+"À construire" = "待构建";
