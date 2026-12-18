@@ -256,9 +256,22 @@ final class IPAExport: ObservableObject {
     }
 
     nonisolated static func shaderPack(for game: GameEntry) -> URL {
-        Engine.documents.appendingPathComponent("shaders", isDirectory: true)
-            .appendingPathComponent(Engine.cacheDir(word: game.flags), isDirectory: true)
+        let base = Engine.documents.appendingPathComponent("shaders", isDirectory: true)
+        let preferred = base.appendingPathComponent(Engine.cacheDir(word: game.flags), isDirectory: true)
             .appendingPathComponent(game.id, isDirectory: true)
+        // A build may have written the library under the other cache profile
+        // (classic_v1 vs bindless_v1) than the game's current flags select:
+        // export the pack that actually exists instead of failing on the empty one.
+        func nonEmpty(_ url: URL) -> Bool {
+            (try? FileManager.default.contentsOfDirectory(atPath: url.path))?.isEmpty == false
+        }
+        if nonEmpty(preferred) { return preferred }
+        for profile in ["classic_v1", "bindless_v1"] {
+            let candidate = base.appendingPathComponent(profile, isDirectory: true)
+                .appendingPathComponent(game.id, isDirectory: true)
+            if nonEmpty(candidate) { return candidate }
+        }
+        return preferred
     }
 
     // MARK: - The C options (strings owned here, freed together)
