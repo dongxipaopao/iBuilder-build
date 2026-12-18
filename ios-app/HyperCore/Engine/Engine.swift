@@ -191,7 +191,30 @@ enum Engine {
         text { ibuilder_mem_line(documents.path, $0, $1) }
     }
 
-    static var freeBytes: Int64 { ibuilder_free_bytes(documents.path) }
+    /// Free space the gates count on: the largest credible reading. The Rust statvfs/CF
+    /// reading alone under-reported on device (77.5 GB available in Settings, import
+    /// refused as insufficient), so cross-check with Foundation's volume capacities and
+    /// the filesystem attributes, and take the max. -1 only when nothing can be read.
+    static var freeBytes: Int64 {
+        var best = ibuilder_free_bytes(documents.path)
+        if !DeviceCompat.isTV {
+            let vals = try? documents.resourceValues(forKeys: [
+                .volumeAvailableCapacityForImportantUsageKey,
+                .volumeAvailableCapacityForOpportunisticUsageKey,
+                .volumeAvailableCapacityKey,
+            ])
+            for v in [vals?.volumeAvailableCapacityForImportantUsage,
+                      vals?.volumeAvailableCapacityForOpportunisticUsage,
+                      vals?.volumeAvailableCapacity.map(Int64.init)] {
+                if let v, v > best { best = v }
+            }
+            if let attrs = try? FileManager.default.attributesOfFileSystem(forPath: documents.path),
+               let free = (attrs[.systemFreeSize] as? NSNumber)?.int64Value, free > best {
+                best = free
+            }
+        }
+        return best
+    }
 
     // MARK: - HyperExperimentalFlags (per game, owned by the Rust core)
 
