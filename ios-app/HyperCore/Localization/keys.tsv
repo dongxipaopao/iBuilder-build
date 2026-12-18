@@ -1,6 +1,7 @@
 table	key	source	specifiers	kind	locations
 Localizable	# 1. sur le Mac : un dossier avec les cinq fichiers de Documents/ de l'%@\n#    (ab_shot_*.png et log.txt, partagés depuis la carte Preuves ou via Fichiers)\n#    %@ : %@	# 1. sur le Mac : un dossier avec les cinq fichiers de Documents/ de l'%@\n#    (ab_shot_*.png et log.txt, partagés depuis la carte Preuves ou via Fichiers)\n#    %@ : %@	%@ %@ %@	translate	Settings/MemorylessCard.swift:286
 Localizable	# 2. le verdict : ab-check lit les PNG et log.txt du moteur (patch 0544) lui-même —\n#    la dernière passe complète, B = frame N, A1/A2 = N+1/N+2, la couverture de B et A1	# 2. le verdict : ab-check lit les PNG et log.txt du moteur (patch 0544) lui-même —\n#    la dernière passe complète, B = frame N, A1/A2 = N+1/N+2, la couverture de B et A1	-	translate	Settings/MemorylessCard.swift:291
+Localizable	%@ %lld%% (%@ / %@)	%@ %lld%% (%@ / %@)	%@ %lld %@ %@	translate	System/SwitchImport.swift:62
 Localizable	%@ (%@)	%@ (%@)	%@ %@	neutral	App/RootView.swift:668; App/RootView.swift:676
 Localizable	%@ (%@, %@) · thermique %@	%@ (%@, %@) · thermique %@	%@ %@ %@ %@	translate	Engine/PerfLog.swift:437
 Localizable	%@ (c'est un jeu de base, pas une mise à jour)	%@ (c'est un jeu de base, pas une mise à jour)	%@	translate	App/RootView.swift:678
@@ -20,9 +21,11 @@ Localizable	%@ : %lld fichiers gardés.	%@ : %lld fichiers gardés.	%@ %lld	tran
 Localizable	%@ : 1 fichier gardé.	%@ : 1 fichier gardé.	%@	translate	Library/ModsSheet.swift:339
 Localizable	%@ : DLC d'un autre jeu (%@), pas de ce jeu (%@).	%@ : DLC d'un autre jeu (%@), pas de ce jeu (%@).	%@ %@ %@	translate	Library/DLCSheet.swift:185
 Localizable	%@ : aucun contenu additionnel dedans (ce n'est pas un fichier de DLC).	%@ : aucun contenu additionnel dedans (ce n'est pas un fichier de DLC).	%@	translate	Library/DLCSheet.swift:181
+Localizable	%@ : aucun dossier switch dans le même dossier, importé comme un NSP ordinaire. Si le portage a un dossier switch, ajoute-le depuis la page du jeu.	%@ : aucun dossier switch dans le même dossier, importé comme un NSP ordinaire. Si le portage a un dossier switch, ajoute-le depuis la page du jeu.	%@	translate	System/SwitchImport.swift:320
 Localizable	%@ : clonage impossible (%@) et trop gros pour être copié	%@ : clonage impossible (%@) et trop gros pour être copié	%@ %@	translate	System/BuildSlots.swift:265
 Localizable	%@ : erreur %d (%@)	%@ : erreur %d (%@)	%@ %d %@	translate	Engine/SourceTransfers.swift:310
 Localizable	%@ : iOS a mis le build en pause, il reprend tout seul quand tu rouvres iBuilderNX.	%@ : iOS a mis le build en pause, il reprend tout seul quand tu rouvres iBuilderNX.	%@	translate	Engine/BuildQueue.swift:204
+Localizable	%@ : ni jeu ni dossier switch dedans, rien à importer.	%@ : ni jeu ni dossier switch dedans, rien à importer.	%@	translate	System/SwitchImport.swift:260
 Localizable	%@ : prêt à jouer.	%@ : prêt à jouer.	%@	translate	Engine/BuildQueue.swift:252
 Localizable	%@ : étape 2 terminée, appuie pour continuer les shaders.	%@ : étape 2 terminée, appuie pour continuer les shaders.	%@	translate	Engine/BuildQueue.swift:253
 Localizable	%@ Go	%@ Go	%@	translate	Engine/MemoryFitLogic.swift:73
@@ -295,6 +298,7 @@ Localizable	Ajouter un fichier de jeu	Ajouter un fichier de jeu	-	translate	Buil
 Localizable	Ajouter un fichier de jeu…	Ajouter un fichier de jeu…	-	translate	App/AppShortcuts.swift:35
 Localizable	Ajouter un jeu	Ajouter un jeu	-	translate	Build/BuildView.swift:158; Library/ConsoleLandscapeLibraryView.swift:127; Library/LibraryView.swift:214
 Localizable	Ajouter un mod…	Ajouter un mod…	-	translate	Library/ModsSheet.swift:163
+Localizable	Ajouter un portage (NSP + dossier switch)…	Ajouter un portage (NSP + dossier switch)…	-	translate	Library/LibraryView.swift:221
 Localizable	Ajouter une NAS	Ajouter une NAS	-	translate	Settings/SFTPSetup.swift:71
 Localizable	Ajouter une NAS…	Ajouter une NAS…	-	translate	Settings/SettingsHome.swift:1004
 Localizable	Ajouter une clé	Ajouter une clé	-	translate	Settings/EnginePublishers.swift:122
@@ -370,6 +374,7 @@ Localizable	Aucun .p12 importé	Aucun .p12 importé	-	translate	Library/ExportSh
 Localizable	Aucun .p12 importé : Réglages › Certificat. L'export le demandera.	Aucun .p12 importé : Réglages › Certificat. L'export le demandera.	-	translate	Settings/ExportSettings.swift:55
 Localizable	Aucun Amiibo posé sur le lecteur.	Aucun Amiibo posé sur le lecteur.	-	translate	Build/PlayerView.swift:414
 Localizable	Aucun DLC attaché	Aucun DLC attaché	-	translate	Library/DLCSheet.swift:267
+Localizable	Aucun dossier switch choisi : ajoute-le depuis la page du jeu, ou choisis le NSP et le dossier switch ensemble.	Aucun dossier switch choisi : ajoute-le depuis la page du jeu, ou choisis le NSP et le dossier switch ensemble.	-	translate	System/SwitchImport.swift:197
 Localizable	Aucun fichier .bin dans Documents/amiibo.	Aucun fichier .bin dans Documents/amiibo.	-	translate	Build/PlayerView.swift:432
 Localizable	Aucun fichier .ibhost trouvé sur tes sources NAS ou dossier.	Aucun fichier .ibhost trouvé sur tes sources NAS ou dossier.	-	translate	Settings/EngineHostCard.swift:682
 Localizable	Aucun fichier ab_shot_*.png ni log.txt dans Documents.	Aucun fichier ab_shot_*.png ni log.txt dans Documents.	-	translate	Settings/MemorylessCard.swift:176
@@ -700,6 +705,8 @@ Localizable	Dossier Games	Dossier Games	-	translate	Settings/SettingsView.swift:
 Localizable	Dossier indisponible avec cette signature : dépose dans Fichiers	Dossier indisponible avec cette signature : dépose dans Fichiers	-	translate	Build/BuildView.swift:148; Library/LibraryView.swift:201
 Localizable	Dossier parent (..)	Dossier parent (..)	-	translate	Settings/SFTPSetup.swift:257
 Localizable	Dossier refusé : iOS n'a pas donné de signet pour « %@ ».	Dossier refusé : iOS n'a pas donné de signet pour « %@ ».	%@	translate	Engine/Sources.swift:396
+Localizable	Dossier switch (sdmc)…	Dossier switch (sdmc)…	-	translate	Library/GameSheet.swift:707
+Localizable	Dossier switch attaché à %@ : %lld fichier(s).	Dossier switch attaché à %@ : %lld fichier(s).	%@ %lld	translate	System/SwitchImport.swift:314
 Localizable	Dossiers : iCloud, Fichiers	Dossiers : iCloud, Fichiers	-	translate	Settings/SettingsHome.swift:1008
 Localizable	Dossiers locaux & iCloud	Dossiers locaux & iCloud	-	translate	Settings/SettingsHome.swift:978
 Localizable	Double la fluidité (30 → 60 ou 60 → 120 images/s sur écran 120 Hz) en interpolant une image intermédiaire.	Double la fluidité (30 → 60 ou 60 → 120 images/s sur écran 120 Hz) en interpolant une image intermédiaire.	-	translate	Library/GameSettingsCard.swift:1076
@@ -782,6 +789,7 @@ Localizable	Envoyé : %@ → %@ (%@).	Envoyé : %@ → %@ (%@).	%@ %@ %@	transla
 Localizable	Erreurs et avertissements seulement	Erreurs et avertissements seulement	-	translate	Build/BuildView.swift:1009
 Localizable	Espace des moteurs gardés	Espace des moteurs gardés	-	translate	Settings/EngineHostCard.swift:136
 Localizable	Espace disque	Espace disque	-	translate	Settings/SettingsView.swift:77
+Localizable	Espace insuffisant : il faut environ %@ de libre, il manque %@ (libre : %@). Libère de l'espace puis réimporte ; rien n'a été écrit.	Espace insuffisant : il faut environ %@ de libre, il manque %@ (libre : %@). Libère de l'espace puis réimporte ; rien n'a été écrit.	%@ %@ %@	translate	System/SwitchImport.swift:190
 Localizable	Espace juste	Espace juste	-	translate	Build/BuildView.swift:303
 Localizable	Espace libre insuffisant	Espace libre insuffisant	-	translate	Library/ExportSheet.swift:162
 Localizable	Espace par jeu	Espace par jeu	-	translate	Settings/SettingsView.swift:726
@@ -829,6 +837,7 @@ Localizable	Expérimental, gain non mesuré : évite de recréer les textures li
 Localizable	Extension attendue : .%@.	Extension attendue : .%@.	%@	translate	Player/PlayerHome.swift:735
 Localizable	Extraction (jeu décompressé)	Extraction (jeu décompressé)	-	translate	System/Storage.swift:37
 Localizable	Extraction (partagée)	Extraction (partagée)	-	translate	Settings/SettingsView.swift:744
+Localizable	Extraction du jeu…	Extraction du jeu…	-	translate	System/SwitchImport.swift:305
 Localizable	Extraction temporaire	Extraction temporaire	-	translate	System/Storage.swift:171
 Localizable	FPS	FPS	-	translate	Build/PlayerView.swift:636; Library/SessionHistoryChart.swift:147
 Localizable	FPS +%lld %%	FPS +%lld %%	%lld	translate	Engine/PerfImpactEstimator.swift:120
@@ -929,6 +938,9 @@ Localizable	Images par seconde	Images par seconde	-	translate	Library/GameSettin
 Localizable	Images par seconde (plafond)	Images par seconde (plafond)	-	translate	Engine/HostCapabilities.swift:63
 Localizable	Images par seconde : %@ → %@ (%@)	Images par seconde : %@ → %@ (%@)	%@ %@ %@	translate	Library/GameSettingsCard.swift:850
 Localizable	Import SideStore refusé (code %lld).	Import SideStore refusé (code %lld).	%lld	translate	System/SideStoreCertImport.swift:148
+Localizable	Import du dossier switch impossible : %@	Import du dossier switch impossible : %@	%@	translate	System/SwitchImport.swift:218
+Localizable	Import du dossier switch impossible : le jeu n'est pas encore reconnu, ajoute le dossier switch depuis la page du jeu.	Import du dossier switch impossible : le jeu n'est pas encore reconnu, ajoute le dossier switch depuis la page du jeu.	-	translate	System/SwitchImport.swift:238
+Localizable	Import du dossier switch…	Import du dossier switch…	-	translate	System/SwitchImport.swift:330
 Localizable	Import du pack impossible : %@	Import du pack impossible : %@	%@	translate	System/IncomingFileRouter.swift:108
 Localizable	Import du pack impossible : le nom doit être « <identifiant du titre>.shaders.tar ».	Import du pack impossible : le nom doit être « <identifiant du titre>.shaders.tar ».	-	translate	Player/PlayerShaderPack.swift:41; System/IncomingFileRouter.swift:86
 Localizable	Import en cours… %lld %%	Import en cours… %lld %%	%lld	translate	Player/PlayerHome.swift:534
@@ -974,6 +986,7 @@ Localizable	Intégrés iBuilderNX	Intégrés iBuilderNX	-	translate	Settings/Com
 Localizable	Je serai prévenu	Je serai prévenu	-	translate	Build/BuildScreen.swift:446
 Localizable	Jeu	Jeu	-	translate	Build/BuildScreen.swift:103; Build/BuildToolsView.swift:76; Build/BuildToolsView.swift:114
 Localizable	Jeu absent : %@	Jeu absent : %@	%@	translate	System/JKSV.swift:72; System/Storage.swift:504
+Localizable	Jeu ajouté : %@.	Jeu ajouté : %@.	%@	translate	System/SwitchImport.swift:191
 Localizable	Jeu de base	Jeu de base	-	translate	Engine/PackageMetaLogic.swift:141
 Localizable	Jeu de base v%lld	Jeu de base v%lld	%lld	translate	Engine/PackageMetaLogic.swift:141
 Localizable	Jeu exportable	Jeu exportable	-	translate	App/SiriShortcuts.swift:79
@@ -1059,6 +1072,7 @@ Localizable	Le jeu construit est introuvable : relance un build.	Le jeu construi
 Localizable	Le jeu déjà construit a été démarré.	Le jeu déjà construit a été démarré.	-	translate	System/DecisionJournalLogic.swift:87
 Localizable	Le jeu démarre, mais rien n'indique encore une préparation de shaders.	Le jeu démarre, mais rien n'indique encore une préparation de shaders.	-	translate	App/BootOverlay.swift:156
 Localizable	Le jeu démarre.	Le jeu démarre.	-	translate	External/GameScreen.swift:325
+Localizable	Le jeu est ajouté, mais son identifiant est encore inconnu : le dossier switch est gardé et sera attaché dès que le jeu sera reconnu (après l'import ou le build). Tu peux aussi l'ajouter depuis la page du jeu.	Le jeu est ajouté, mais son identifiant est encore inconnu : le dossier switch est gardé et sera attaché dès que le jeu sera reconnu (après l'import ou le build). Tu peux aussi l'ajouter depuis la page du jeu.	-	translate	System/SwitchImport.swift:236
 Localizable	Le jeu est préparé : il démarrera sans saccades de compilation.	Le jeu est préparé : il démarrera sans saccades de compilation.	-	translate	Engine/ShaderPrep.swift:772
 Localizable	Le jeu n'a pas démarré	Le jeu n'a pas démarré	-	translate	App/BootOverlay.swift:147
 Localizable	Le jeu n'a pas pu démarrer (code %d) : relance un build si cela se répète.	Le jeu n'a pas pu démarrer (code %d) : relance un build si cela se répète.	%d	translate	Engine/ChainRunner.swift:925
@@ -1394,6 +1408,7 @@ Localizable	Portable	Portable	-	translate	Build/PlayerView.swift:804; Library/Ga
 Localizable	Portable : moins de chauffe et meilleure autonomie	Portable : moins de chauffe et meilleure autonomie	-	translate	Build/PlayerView.swift:800
 Localizable	Portée de la préparation	Portée de la préparation	-	translate	Library/ShaderPrepViews.swift:176
 Localizable	Pour jouer dans iBuilderNX	Pour jouer dans iBuilderNX	-	translate	Settings/SettingsHome.swift:151
+Localizable	Pour les portages maison : le dossier switch/ de la carte SD, lu par le jeu comme sdmc:/switch/… Importe le dossier switch, le dossier qui le contient, ou le zip du portage.	Pour les portages maison : le dossier switch/ de la carte SD, lu par le jeu comme sdmc:/switch/… Importe le dossier switch, le dossier qui le contient, ou le zip du portage.	-	translate	Library/GameSheet.swift:708
 Localizable	Pourquoi ?	Pourquoi ?	-	translate	Settings/SettingsHome.swift:607; Settings/WhyView.swift:12
 Localizable	Premier lancement de ce jeu sur cet %@ : il compile ses shaders une seule fois. Les lancements suivants prennent quelques secondes.	Premier lancement de ce jeu sur cet %@ : il compile ses shaders une seule fois. Les lancements suivants prennent quelques secondes.	%@	translate	App/BootOverlay.swift:167
 Localizable	Prend en charge les dossiers Atmosphere (atmosphere/contents/<ID>/romfs, exefs, cheats), Ryujinx, yuzu, ainsi que les patchs .pchtxt / .ips en .zip ou dossier.\n\nLes patchs de code nécessitent une reconstruction ; les fichiers RomFS et cheats s'appliquent dès le prochain lancement.	Prend en charge les dossiers Atmosphere (atmosphere/contents/<ID>/romfs, exefs, cheats), Ryujinx, yuzu, ainsi que les patchs .pchtxt / .ips en .zip ou dossier.\n\nLes patchs de code nécessitent une reconstruction ; les fichiers RomFS et cheats s'appliquent dès le prochain lancement.	-	translate	Library/ModsSheet.swift:97
@@ -1560,6 +1575,7 @@ Localizable	Rien n'est retiré : ce fichier ne vient d'aucune source.	Rien n'est
 Localizable	Rien ne l'y oblige : son moteur est celui de cette version.	Rien ne l'y oblige : son moteur est celui de cette version.	-	translate	Library/Shelf.swift:558
 Localizable	Rien pour l'instant.	Rien pour l'instant.	-	translate	Build/BuildScreen.swift:423; Build/BuildView.swift:1011
 Localizable	Rien à construire	Rien à construire	-	translate	Build/BuildView.swift:897
+Localizable	Rien à importer : choisis le NSP et le dossier switch ensemble, ou le zip du portage (NSP + switch/).	Rien à importer : choisis le NSP et le dossier switch ensemble, ou le zip du portage (NSP + switch/).	-	translate	System/SwitchImport.swift:167
 Localizable	Rien à optimiser : aucun dossier de travail abandonné, aucun reste de copie, les snapshots automatiques suivent déjà la règle de conservation.	Rien à optimiser : aucun dossier de travail abandonné, aucun reste de copie, les snapshots automatiques suivent déjà la règle de conservation.	-	translate	Settings/SettingsView.swift:747
 Localizable	Rien à optimiser pour le moment.	Rien à optimiser pour le moment.	-	translate	Settings/SettingsView.swift:827
 Localizable	Rien à reconstruire : les patchs actifs sont à jour.	Rien à reconstruire : les patchs actifs sont à jour.	-	translate	Library/ModsSheet.swift:148
@@ -2155,6 +2171,7 @@ Localizable	sortie du jeu	sortie du jeu	-	translate	Engine/RunJournal.swift:113
 Localizable	stockage, signature, preuves	stockage, signature, preuves	-	translate	Settings/SettingsHome.swift:605
 Localizable	sur l'%@, pas construit	sur l'%@, pas construit	%@	translate	Library/Shelf.swift:16
 Localizable	surface Metal absente : le jeu n'a pas démarré	surface Metal absente : le jeu n'a pas démarré	-	translate	Engine/ChainRunner.swift:657
+Localizable	switch importé : %lld fichier(s) (%@) dans sdmc/switch. Le jeu les lit comme sdmc:/switch/… ; l'export IPA les emporte.	switch importé : %lld fichier(s) (%@) dans sdmc/switch. Le jeu les lit comme sdmc:/switch/… ; l'export IPA les emporte.	%lld %@	translate	System/SwitchImport.swift:228
 Localizable	sérieux	sérieux	-	translate	Engine/PerfLog.swift:418
 Localizable	tables du commit %@	tables du commit %@	%@	translate	Settings/CompatibleGamesView.swift:331
 Localizable	terminé	terminé	-	translate	Build/BuildView.swift:1006; Engine/ChainRunner.swift:619; Engine/ChainRunner.swift:890
