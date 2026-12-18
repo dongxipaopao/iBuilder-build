@@ -157,6 +157,11 @@ struct HyperCoreApp: App {
                 .tint(Theme.tint)
                 .task {
                     if !Self.isTVPlayerLaunch { library.refresh() }
+                    // In LiveContainer: reuse its JIT-less certificate automatically when none is imported yet
+                    if !ExportedGame.isPlayer {
+                        SideStoreCertImport.onAutoImportLog = { RunJournal.app($0) }
+                        SideStoreCertImport.shared.importFromLiveContainer(automatic: true)
+                    }
                     // `-geometrySelftest`: the A1 arithmetic on three drawables and the final 1:1
                     // pass on the GPU, logged with `[mfxgeom]` and written to
                     // Documents/.diag/mfx-geometry.txt.  No game, no layer, no boot needed.
