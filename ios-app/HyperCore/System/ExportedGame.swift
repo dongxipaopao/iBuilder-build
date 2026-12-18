@@ -172,7 +172,9 @@ enum ExportedGame {
                 let rel = String(resolvedPath.dropFirst(smallRoot.count))
                 let dest = docs.appendingPathComponent(rel)
                 // hyperflags.tsv (the cache profile the shaders were built for) follows the IPA: the player has no screen to change it
-                let isUserOwned = rel.hasSuffix("/settings.tsv") || rel.contains("/save/") || rel.contains("/saves/") || rel.contains("/save_device/") || rel.contains("/snapshots/") || rel.hasSuffix("/save.size") || rel.hasSuffix("/save_device.size")
+                // sdmc/ (the switch/ folder a homebrew port reads as sdmc:/switch/...) is user-owned too: a newer export seeds the files
+                // that are absent and never overwrites one the game or the player changed (a save or config inside switch/)
+                let isUserOwned = rel.hasSuffix("/settings.tsv") || rel.contains("/save/") || rel.contains("/saves/") || rel.contains("/save_device/") || rel.contains("/snapshots/") || rel.contains("/sdmc/") || rel.hasSuffix("/save.size") || rel.hasSuffix("/save_device.size")
                 let shouldOverwrite = rel == "gameapp.framework" || (fresh && !isUserOwned)
                 if fm.fileExists(atPath: dest.path) && !shouldOverwrite { continue }
                 try? fm.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
