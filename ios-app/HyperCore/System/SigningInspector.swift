@@ -252,7 +252,38 @@ enum CertTeamCheck {
     /// zsign's exact rules for SideStore MAC-less exports). Falls back to `SecPKCS12Import` only
     /// when `nxpocket_p12_certificate` is unavailable (e.g. unit test harness returning `< 0`).
     static func inspectPKCS12(_ data: Data, passphrase: String) -> PKCS12InspectResult {
-        guard !data.isEmpty else { return .invalid }
+        guard !data.isEmpty, data.count <= Int(Int32.max) else { return .invalid }
+        // OpenSSL first, the way the signer reads it: SideStore's export has no MAC and
+        // SecPKCS12Import refuses it (errSecDecode), which made the standalone one-tap import
+        // reject a good certificate as invalid (0.3.56 and earlier; the LiveContainer path
+        // worked because it only refuses an explicitly wrong password).
+        for capacity in [16_384, 65_536] {
+            var der = [UInt8](repeating: 0, count: capacity)
+            var derLength: Int32 = 0
+            var error = [CChar](repeating: 0, count: 256)
+            let rc = data.withUnsafeBytes { raw -> Int32 in
+                guard let base = raw.bindMemory(to: UInt8.self).baseAddress else { return 2 }
+                return passphrase.withCString { pass in
+                    nxpocket_p12_certificate(base, Int32(data.count), pass,
+                                             &der, Int32(capacity), &derLength,
+                                             &error, Int32(error.count))
+                }
+            }
+            switch rc {
+            case 0:
+                guard derLength > 0, Int(derLength) <= capacity else { return .invalid }
+                return .ok(der: Data(der.prefix(Int(derLength))))
+            case 1:
+                return .wrongPassword
+            case 4:
+                continue // certificate larger than the buffer: retry bigger
+            default:
+                // Unreadable / no certificate / no signing engine in this build (test harness):
+                // let Security have the last word below.
+                break
+            }
+            break
+        }
         var items: CFArray?
         let options: NSDictionary = [kSecImportExportPassphrase as String: passphrase]
         let status = SecPKCS12Import(data as CFData, options, &items)
