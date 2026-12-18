@@ -113,9 +113,12 @@ fn safe_rel(parts: &[&str]) -> Option<PathBuf> {
 // MARK: - Pairing
 
 /// Where a switch file comes from, in a plan.
+#[derive(Clone)]
 enum Src {
     File(PathBuf),
     Zip(usize),
+    /// A RAR entry, by its name in the archive (extraction walks the archive once).
+    Rar(String),
 }
 
 struct Planned {
@@ -130,22 +133,33 @@ struct Planned {
 struct Package {
     pairs: Vec<Pair>,
     plans: Vec<Vec<Planned>>,
-    /// Per pair: the game source (zip member index or file path).
+    /// Per pair: the game source (archive member or file path).
     game_src: Vec<Option<Src>>,
     zip: Option<Zip>,
+    /// A RAR package: its path and password, reopened for the extraction walk.
+    rar: Option<(PathBuf, Option<String>)>,
+    /// Every archive entry (name, size, source), for the extra containers of a directory.
+    entries: Vec<(String, u64, Src)>,
+    /// A wanted entry (game or switch file) is encrypted.
+    encrypted_wanted: bool,
 }
 
 fn dir_of(parts: &[&str]) -> String {
     parts[..parts.len().saturating_sub(1)].join("/")
 }
 
-fn package_zip(path: &Path) -> Result<Package, String> {
-    let z = Zip::open(path).map_err(|e| e.to_string())?;
-    // directory -> pair index, in first-seen order
+/// Pairs an archive's entries by directory, at whatever depth: a game container and the
+/// `switch/` tree beside it. `entries` is (name, size, source, encrypted).
+fn package_entries(
+    entries: Vec<(String, u64, Src, bool)>,
+    zip: Option<Zip>,
+    rar: Option<(PathBuf, Option<String>)>,
+) -> Package {
     let mut dirs: Vec<String> = Vec::new();
     let mut pairs: Vec<Pair> = Vec::new();
     let mut plans: Vec<Vec<Planned>> = Vec::new();
     let mut game_src: Vec<Option<Src>> = Vec::new();
+    let mut encrypted_wanted = false;
     let pair_at = |dirs: &mut Vec<String>,
                    pairs: &mut Vec<Pair>,
                    plans: &mut Vec<Vec<Planned>>,
@@ -167,15 +181,17 @@ fn package_zip(path: &Path) -> Result<Package, String> {
         game_src.push(None);
         dirs.len() - 1
     };
-    for (i, m) in z.members.iter().enumerate() {
-        if m.name.ends_with('/') {
+    let mut kept: Vec<(String, u64, Src)> = Vec::new();
+    for (name, size, src, encrypted) in entries {
+        if name.ends_with('/') || name.ends_with('\\') {
             continue;
         }
-        let norm = m.name.replace('\\', "/");
+        let norm = name.replace('\\', "/");
         let parts: Vec<&str> = norm.split('/').filter(|p| !p.is_empty()).collect();
-        if parts.iter().any(|p| is_junk(p)) {
+        if parts.is_empty() || parts.iter().any(|p| is_junk(p)) {
             continue;
         }
+        kept.push((norm.clone(), size, src.clone()));
         if let Some(at) = parts.iter().position(|p| p.eq_ignore_ascii_case("switch")) {
             // a switch/ tree: its pair is the directory holding it, at whatever depth
             let rel = &parts[at + 1..];
@@ -186,58 +202,99 @@ fn package_zip(path: &Path) -> Result<Package, String> {
             let dir = parts[..at].join("/");
             let pi = pair_at(&mut dirs, &mut pairs, &mut plans, &mut game_src, &dir);
             pairs[pi].switch_files += 1;
-            pairs[pi].switch_bytes += m.size;
-            plans[pi].push(Planned {
-                src: Src::Zip(i),
-                rel,
-                size: m.size,
-            });
+            pairs[pi].switch_bytes += size;
+            encrypted_wanted |= encrypted;
+            plans[pi].push(Planned { src, rel, size });
         } else if let Some(base) = parts.last().copied() {
             if game_name(base) {
                 let dir = dir_of(&parts);
                 let pi = pair_at(&mut dirs, &mut pairs, &mut plans, &mut game_src, &dir);
+                encrypted_wanted |= encrypted;
                 // several containers in one directory (a base game and its update): the pair
-                // stands for the first base-looking one; the rest are extracted with it
-                // (`extract_game` takes every game of the directory, see `extra_games`).
+                // stands for the first base-looking one; the rest are extracted with it.
                 if pairs[pi].game.is_none() {
                     pairs[pi].game = Some(base.to_string());
-                    pairs[pi].game_bytes = m.size;
-                    game_src[pi] = Some(Src::Zip(i));
+                    pairs[pi].game_bytes = size;
+                    game_src[pi] = Some(src);
                 }
             }
         }
     }
-    Ok(Package {
+    Package {
         pairs,
         plans,
         game_src,
-        zip: Some(z),
-    })
+        zip,
+        rar,
+        entries: kept,
+        encrypted_wanted,
+    }
 }
 
-/// Every game container of one directory of a zip, member indices and names: a base game and
-/// its update/DLC travel together.
-fn zip_games_in_dir(z: &Zip, dir: &str) -> Vec<(usize, String, u64)> {
-    let mut out = Vec::new();
-    for (i, m) in z.members.iter().enumerate() {
-        if m.name.ends_with('/') {
-            continue;
-        }
-        let norm = m.name.replace('\\', "/");
-        let parts: Vec<&str> = norm.split('/').filter(|p| !p.is_empty()).collect();
-        if parts
-            .iter()
-            .any(|p| is_junk(p) || p.eq_ignore_ascii_case("switch"))
-        {
-            continue;
-        }
-        if let Some(base) = parts.last().copied() {
-            if game_name(base) && dir_of(&parts) == dir {
-                out.push((i, base.to_string(), m.size));
+fn package_zip(path: &Path, password: Option<&str>) -> Result<Package, String> {
+    let mut z = Zip::open(path).map_err(|e| e.to_string())?;
+    z.set_password(password);
+    let entries = z
+        .members
+        .iter()
+        .enumerate()
+        .map(|(i, m)| (m.name.clone(), m.size, Src::Zip(i), m.encrypted))
+        .collect();
+    Ok(package_entries(entries, Some(z), None))
+}
+
+/// A RAR package, listed (headers only, streamed): the same pairing as a zip. Encrypted
+/// headers need the password even to list; encrypted files with plain headers list fine and
+/// ask at extraction (the caller is told early, `encrypted_wanted`).
+fn package_rar(path: &Path, password: Option<&str>) -> Result<Package, String> {
+    let pw = password.filter(|p| !p.is_empty());
+    let archive = match pw {
+        Some(pw) => unrar::Archive::with_password(path, pw),
+        None => unrar::Archive::new(path),
+    };
+    let mut open = archive
+        .open_for_listing()
+        .map_err(|e| rar_error(&e, pw.is_some()))?;
+    if open.has_encrypted_headers() && pw.is_none() {
+        return Err(crate::zip::PASSWORD_NEEDED.into());
+    }
+    let mut entries = Vec::new();
+    loop {
+        match open.read_header() {
+            Ok(Some(header)) => {
+                let e = header.entry();
+                let name = e.filename.to_string_lossy().replace('\\', "/");
+                if e.is_file() {
+                    entries.push((
+                        name.clone(),
+                        e.unpacked_size,
+                        Src::Rar(name),
+                        e.is_encrypted(),
+                    ));
+                }
+                open = header.skip().map_err(|e| rar_error(&e, pw.is_some()))?;
             }
+            Ok(None) => break,
+            Err(e) => return Err(rar_error(&e, pw.is_some())),
         }
     }
-    out
+    Ok(package_entries(
+        entries,
+        None,
+        Some((path.to_path_buf(), pw.map(str::to_string))),
+    ))
+}
+
+/// A RAR failure in the app's terms: the password sentinels, or the library's own words.
+fn rar_error(e: &unrar::error::UnrarError, password_given: bool) -> String {
+    use unrar::error::Code;
+    match e.code {
+        Code::MissingPassword => crate::zip::PASSWORD_NEEDED.into(),
+        Code::BadPassword => crate::zip::PASSWORD_WRONG.into(),
+        // a wrong password on plain-header files often surfaces as a CRC/data failure
+        Code::BadData if password_given => crate::zip::PASSWORD_WRONG.into(),
+        _ => format!("archive rar illisible : {e}"),
+    }
 }
 
 fn package_folder(path: &Path) -> Result<Package, String> {
@@ -255,6 +312,9 @@ fn package_folder(path: &Path) -> Result<Package, String> {
         plans: Vec::new(),
         game_src: Vec::new(),
         zip: None,
+        rar: None,
+        entries: Vec::new(),
+        encrypted_wanted: false,
     };
     if name.eq_ignore_ascii_case("switch") {
         let mut plan = Vec::new();
@@ -334,7 +394,7 @@ fn package_folder(path: &Path) -> Result<Package, String> {
         plan_tree(path, Path::new(&name), &mut plan);
         if plan.is_empty() {
             return Err(
-                "aucun fichier switch/ trouvé : choisis le dossier switch, le dossier qui le contient, ou le zip du portage"
+                "aucun fichier switch/ trouvé : choisis le dossier switch, le dossier qui le contient, ou l'archive (zip/rar) du portage"
                     .into(),
             );
         }
@@ -381,20 +441,36 @@ fn plan_tree(dir: &Path, rel_root: &Path, plan: &mut Vec<Planned>) {
     }
 }
 
-fn open_package(path: &Path) -> Result<Package, String> {
-    if path.is_dir() {
-        package_folder(path)
+fn open_package(path: &Path, password: Option<&str>) -> Result<Package, String> {
+    let pkg = if path.is_dir() {
+        package_folder(path)?
     } else if path.is_file() {
-        package_zip(path)
+        // by magic, not extension: a portage arrives as .zip, .rar, or renamed either way
+        let mut head = [0u8; 8];
+        let n = fs::File::open(path)
+            .and_then(|mut f| f.read(&mut head))
+            .unwrap_or(0);
+        if n >= 7 && &head[..7] == b"Rar!\x1a\x07\x00"
+            || n >= 8 && &head[..8] == b"Rar!\x1a\x07\x01\x00"
+        {
+            package_rar(path, password)?
+        } else {
+            package_zip(path, password)?
+        }
     } else {
-        Err(format!("{} : introuvable", path.display()))
+        return Err(format!("{} : introuvable", path.display()));
+    };
+    // said before any byte is written, so the app can ask for the password and retry whole
+    if pkg.encrypted_wanted && password.filter(|p| !p.is_empty()).is_none() {
+        return Err(crate::zip::PASSWORD_NEEDED.into());
     }
+    Ok(pkg)
 }
 
-/// The pairs of a package (zip or folder), in directory order. Empty when it holds neither a
-/// game nor a `switch/` tree.
-pub fn pairs(path: &Path) -> Result<Vec<Pair>, String> {
-    Ok(open_package(path)?.pairs)
+/// The pairs of a package (zip, rar or folder), in directory order. Empty when it holds
+/// neither a game nor a `switch/` tree.
+pub fn pairs(path: &Path, password: Option<&str>) -> Result<Vec<Pair>, String> {
+    Ok(open_package(path, password)?.pairs)
 }
 
 // MARK: - Space, checked before the first byte
@@ -446,8 +522,14 @@ fn check_space(needed: u64, free: Option<u64>) -> Result<(), String> {
 /// The space importing pair `index` needs (its game into `games/`, its switch tree into this
 /// game's SD card; `tid` empty counts the switch tree gross). What the caller checks against
 /// the free space before anything is written.
-pub fn needed(docs: &Path, tid: &str, path: &Path, index: usize) -> Result<u64, String> {
-    let pkg = open_package(path)?;
+pub fn needed(
+    docs: &Path,
+    tid: &str,
+    path: &Path,
+    index: usize,
+    password: Option<&str>,
+) -> Result<u64, String> {
+    let pkg = open_package(path, password)?;
     let pair = pkg
         .pairs
         .get(index)
@@ -599,6 +681,170 @@ fn place_zip(
     }
 }
 
+/// One file to land: its source, destination and size.
+struct Job {
+    src: Src,
+    dest: PathBuf,
+    size: u64,
+}
+
+/// Lands every job, streamed, reporting bytes of `total`. RAR jobs go in one walk of the
+/// archive (it is sequential, and solid archives need it); the rest one by one. Returns the
+/// bytes written per job, in job order.
+fn run_jobs(
+    pkg: &mut Package,
+    jobs: &[Job],
+    done: &mut u64,
+    total: u64,
+    progress: &mut dyn FnMut(u64, u64),
+) -> Result<Vec<u64>, String> {
+    let mut written = vec![0u64; jobs.len()];
+    let rar_jobs: Vec<usize> = jobs
+        .iter()
+        .enumerate()
+        .filter(|(_, j)| matches!(j.src, Src::Rar(_)))
+        .map(|(i, _)| i)
+        .collect();
+    if !rar_jobs.is_empty() {
+        let (path, password) = pkg
+            .rar
+            .clone()
+            .ok_or_else(|| "source illisible dans le paquet".to_string())?;
+        let wanted: Vec<(String, PathBuf, u64)> = rar_jobs
+            .iter()
+            .map(|&i| match &jobs[i].src {
+                Src::Rar(name) => (name.clone(), jobs[i].dest.clone(), jobs[i].size),
+                _ => unreachable!(),
+            })
+            .collect();
+        let landed = rar_extract(&path, password.as_deref(), &wanted, done, total, progress)?;
+        for (k, &i) in rar_jobs.iter().enumerate() {
+            written[i] = landed[k];
+        }
+    }
+    for (i, job) in jobs.iter().enumerate() {
+        match (&job.src, &mut pkg.zip) {
+            (Src::Rar(_), _) => {}
+            (Src::Zip(member), Some(z)) => {
+                written[i] = place_zip(z, *member, &job.dest, done, total, progress)?;
+            }
+            (Src::File(src), _) => {
+                written[i] = place_stream(src, &job.dest, done, total, progress)?;
+            }
+            _ => return Err("source illisible dans le paquet".into()),
+        }
+    }
+    Ok(written)
+}
+
+/// Extracts the wanted RAR entries in one sequential walk, each through a `.part` beside its
+/// destination. The library gives no byte callback, so progress polls the `.part` being
+/// written while the walk runs on its own thread.
+fn rar_extract(
+    path: &Path,
+    password: Option<&str>,
+    wanted: &[(String, PathBuf, u64)],
+    done: &mut u64,
+    total: u64,
+    progress: &mut dyn FnMut(u64, u64),
+) -> Result<Vec<u64>, String> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::{mpsc, Arc, Mutex};
+    for (_, dest, _) in wanted {
+        if let Some(parent) = dest.parent() {
+            fs::create_dir_all(parent).map_err(|e| format!("{} : {e}", parent.display()))?;
+        }
+    }
+    let completed = Arc::new(AtomicU64::new(0));
+    let current: Arc<Mutex<Option<(PathBuf, u64)>>> = Arc::new(Mutex::new(None));
+    let (tx, rx) = mpsc::channel::<Result<Vec<u64>, String>>();
+    let base = *done;
+    let result = std::thread::scope(|scope| {
+        let completed_w = completed.clone();
+        let current_w = current.clone();
+        scope.spawn(move || {
+            let _ = tx.send((|| -> Result<Vec<u64>, String> {
+                let pw = password.filter(|p| !p.is_empty());
+                let archive = match pw {
+                    Some(pw) => unrar::Archive::with_password(path, pw),
+                    None => unrar::Archive::new(path),
+                };
+                let mut open = archive
+                    .open_for_processing()
+                    .map_err(|e| rar_error(&e, pw.is_some()))?;
+                let mut landed = vec![0u64; wanted.len()];
+                let mut left: Vec<usize> = (0..wanted.len()).collect();
+                loop {
+                    let header = match open.read_header() {
+                        Ok(Some(h)) => h,
+                        Ok(None) => break,
+                        Err(e) => return Err(rar_error(&e, pw.is_some())),
+                    };
+                    let name = header.entry().filename.to_string_lossy().replace('\\', "/");
+                    let at = left.iter().position(|&i| wanted[i].0 == name);
+                    match at {
+                        Some(k) => {
+                            let i = left.remove(k);
+                            let dest = &wanted[i].1;
+                            let part = part_of(dest);
+                            *current_w.lock().unwrap() = Some((part.clone(), wanted[i].2));
+                            let step = header
+                                .extract_to(&part)
+                                .map_err(|e| rar_error(&e, pw.is_some()));
+                            *current_w.lock().unwrap() = None;
+                            match step {
+                                Ok(next) => {
+                                    open = next;
+                                    fs::rename(&part, dest).map_err(|e| {
+                                        let _ = fs::remove_file(&part);
+                                        format!("{} : {e}", dest.display())
+                                    })?;
+                                    landed[i] = wanted[i].2;
+                                    completed_w.fetch_add(wanted[i].2, Ordering::Relaxed);
+                                }
+                                Err(e) => {
+                                    let _ = fs::remove_file(&part);
+                                    return Err(e);
+                                }
+                            }
+                        }
+                        None => {
+                            open = header.skip().map_err(|e| rar_error(&e, pw.is_some()))?;
+                        }
+                    }
+                }
+                if !left.is_empty() {
+                    return Err(format!(
+                        "{} : introuvable dans l'archive rar",
+                        wanted[left[0]].0
+                    ));
+                }
+                Ok(landed)
+            })());
+        });
+        loop {
+            match rx.recv_timeout(std::time::Duration::from_millis(150)) {
+                Ok(result) => break result,
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    let mut at = base + completed.load(Ordering::Relaxed);
+                    if let Some((part, size)) = current.lock().unwrap().clone() {
+                        let n = fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
+                        at += n.min(size);
+                    }
+                    progress(at.min(total), total);
+                }
+                Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    break Err("extraction rar interrompue".into())
+                }
+            }
+        }
+    });
+    let landed = result?;
+    *done = base + landed.iter().sum::<u64>();
+    progress((*done).min(total), total);
+    Ok(landed)
+}
+
 // MARK: - The two halves of a pair
 
 /// Puts pair `index`'s game container(s) into `Documents/games/`, where the library scans
@@ -609,9 +855,10 @@ pub fn extract_game(
     path: &Path,
     index: usize,
     free: Option<u64>,
+    password: Option<&str>,
     progress: &mut dyn FnMut(u64, u64),
 ) -> Result<Vec<String>, String> {
-    let mut pkg = open_package(path)?;
+    let mut pkg = open_package(path, password)?;
     let pair = pkg
         .pairs
         .get(index)
@@ -622,16 +869,27 @@ pub fn extract_game(
 
     // every container of the pair's directory (base game, update, DLC), by source
     let mut jobs: Vec<(Src, String, u64)> = Vec::new();
-    if let Some(z) = &pkg.zip {
-        for (i, name, size) in zip_games_in_dir(z, &pair.dir) {
-            jobs.push((Src::Zip(i), name, size));
+    if pkg.zip.is_some() || pkg.rar.is_some() {
+        for (name, size, src) in &pkg.entries {
+            let parts: Vec<&str> = name.split('/').filter(|p| !p.is_empty()).collect();
+            if parts
+                .iter()
+                .any(|p| is_junk(p) || p.eq_ignore_ascii_case("switch"))
+            {
+                continue;
+            }
+            if let Some(base) = parts.last().copied() {
+                if game_name(base) && dir_of(&parts) == pair.dir {
+                    jobs.push((src.clone(), base.to_string(), *size));
+                }
+            }
         }
     } else if let (Some(src), Some(name)) = (&pkg.game_src[index], &pair.game) {
         // a folder pair: the containers beside the switch/ (the first was planned; its
         // siblings in the same directory travel too)
         let dir = match src {
             Src::File(p) => p.parent().map(|d| d.to_path_buf()),
-            Src::Zip(_) => None,
+            _ => None,
         };
         if let Some(dir) = dir {
             if let Ok(rd) = fs::read_dir(&dir) {
@@ -661,22 +919,16 @@ pub fn extract_game(
     check_space(total, free)?;
     let mut done = 0u64;
     let mut out = Vec::new();
+    let mut landing: Vec<Job> = Vec::new();
     for (src, name, size) in jobs {
         let dest = games_dir.join(&name);
         let same = dest.is_file() && fs::metadata(&dest).map(|m| m.len()).ok() == Some(size);
         if !same {
-            match (&src, &mut pkg.zip) {
-                (Src::Zip(i), Some(z)) => {
-                    place_zip(z, *i, &dest, &mut done, total, progress)?;
-                }
-                (Src::File(p), _) => {
-                    place_stream(p, &dest, &mut done, total, progress)?;
-                }
-                _ => return Err(format!("{name} : source illisible")),
-            }
+            landing.push(Job { src, dest, size });
         }
         out.push(name);
     }
+    run_jobs(&mut pkg, &landing, &mut done, total, progress)?;
     progress(total, total);
     Ok(out)
 }
@@ -690,12 +942,13 @@ pub fn import_switch(
     path: &Path,
     index: usize,
     free: Option<u64>,
+    password: Option<&str>,
     progress: &mut dyn FnMut(u64, u64),
 ) -> Result<Report, String> {
     if !valid_tid(tid) {
         return Err("identifiant du titre illisible".into());
     }
-    let mut pkg = open_package(path)?;
+    let mut pkg = open_package(path, password)?;
     let root = sdmc_dir(docs, tid).join("switch");
     let chosen: Vec<usize> = if index == usize::MAX {
         (0..pkg.pairs.len()).collect()
@@ -714,7 +967,7 @@ pub fn import_switch(
     let total: u64 = chosen.iter().map(|&i| pkg.pairs[i].switch_bytes).sum();
     if total == 0 {
         return Err(
-            "aucun fichier switch/ trouvé : choisis le dossier switch, le dossier qui le contient, ou le zip du portage"
+            "aucun fichier switch/ trouvé : choisis le dossier switch, le dossier qui le contient, ou l'archive (zip/rar) du portage"
                 .into(),
         );
     }
@@ -724,22 +977,19 @@ pub fn import_switch(
         .sum();
     check_space(needed, free)?;
     let mut done = 0u64;
+    let mut landing: Vec<Job> = Vec::new();
     for &i in &chosen {
-        // the plan is taken out so the zip can be borrowed mutably beside it
-        let plan = std::mem::take(&mut pkg.plans[i]);
-        for p in &plan {
-            let dest = root.join(&p.rel);
-            let n = match (&p.src, &mut pkg.zip) {
-                (Src::Zip(member), Some(z)) => {
-                    place_zip(z, *member, &dest, &mut done, total, progress)?
-                }
-                (Src::File(src), _) => place_stream(src, &dest, &mut done, total, progress)?,
-                _ => return Err("source illisible dans le paquet".into()),
-            };
-            report.bytes += n;
-            report.files += 1;
+        for p in &pkg.plans[i] {
+            landing.push(Job {
+                src: p.src.clone(),
+                dest: root.join(&p.rel),
+                size: p.size,
+            });
         }
     }
+    let written = run_jobs(&mut pkg, &landing, &mut done, total, progress)?;
+    report.bytes = written.iter().sum();
+    report.files = written.len();
     progress(total, total);
     Ok(report)
 }
