@@ -25,6 +25,8 @@ struct GameSheet: View {
     @State private var confirmFix = false
     @State private var showMods = false
     @State private var pickingSaveImport = false
+    @State private var pickingSwitch = false
+    @State private var switchLine = String(localized: "aucun")
     @State private var showGuide = false
     @State private var guideLine = String(localized: "vide")
     @State private var modsLine = String(localized: "aucun")
@@ -221,6 +223,65 @@ struct GameSheet: View {
                 let r = JKSV.importBackup(from: url, titleID: id, gameName: item.name)
                 feedback = (r.message, r.ok)
                 reload()
+            case .failure(let err):
+                let nsErr = err as NSError
+                if nsErr.domain != NSCocoaErrorDomain || nsErr.code != NSUserCancelledError {
+                    feedback = (err.localizedDescription, false)
+                }
+            }
+        }
+        .safeFileImporter(isPresented: $pickingSwitch, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            switch result {
+            case .success(let urls):
+                guard !urls.isEmpty else { return }
+                guard !chain.running else {
+                    feedback = (String(localized: "Un build ou un jeu tourne : importe quand il est fini."), false); return
+                }
+                let tid = id
+                Task.detached(priority: .userInitiated) {
+                    var lines: [String] = []
+                    var ok = true
+                    // the space for every picked package, checked before the first byte
+                    var neededTotal: Int64 = 0
+                    var scopedURLs: [URL] = []
+                    for url in urls where url.startAccessingSecurityScopedResource() {
+                        scopedURLs.append(url)
+                    }
+                    defer { scopedURLs.forEach { $0.stopAccessingSecurityScopedResource() } }
+                    for url in urls {
+                        if case .success(let found) = SwitchImport.pairs(path: url.path) {
+                            for pair in found where pair.switchFiles > 0 {
+                                neededTotal += SwitchImport.needed(
+                                    titleId: tid, path: url.path, index: pair.index)
+                                    ?? pair.switchBytes
+                            }
+                        }
+                    }
+                    if let refusal = SwitchImport.spaceRefusal(needed: neededTotal) {
+                        await MainActor.run { feedback = (refusal, false) }
+                        return
+                    }
+                    for url in urls {
+                        let box = SwitchImport.ProgressBox(
+                            label: String(localized: "Import du dossier switch…")) { line in
+                            feedback = (line, true)
+                        }
+                        switch SwitchImport.importFrom(
+                            path: url.path, titleId: tid, index: -1, progress: box) {
+                        case .success(let r):
+                            let size = ByteCountFormatter.string(fromByteCount: r.bytes, countStyle: .file)
+                            lines.append(String(localized: "switch importé : \(r.files) fichier(s) (\(size)) dans sdmc/switch. Le jeu les lit comme sdmc:/switch/… ; l'export IPA les emporte."))
+                        case .failure(let e):
+                            ok = false
+                            lines.append(SwitchImport.failureLine(e.message))
+                        }
+                    }
+                    let message = lines.joined(separator: "\n")
+                    await MainActor.run {
+                        feedback = (message, ok)
+                        reload()
+                    }
+                }
             case .failure(let err):
                 let nsErr = err as NSError
                 if nsErr.domain != NSCocoaErrorDomain || nsErr.code != NSUserCancelledError {
@@ -662,6 +723,14 @@ struct GameSheet: View {
             if Mods.valid(id) {
                 Button { showMods = true } label: { ListRow(title: "Mods et cheats", value: modsLine, symbol: "wand.and.stars") }
                     .buttonStyle(.plain).accessibilityIdentifier("game-mods")
+                Hairline()
+                // a homebrew port's SD card: switch/ imported here is read by the game as
+                // sdmc:/switch/... and travels with an IPA export (System/SwitchImport.swift)
+                Button { pickingSwitch = true } label: {
+                    ListRow(title: "Dossier switch (sdmc)…", value: switchLine, symbol: "sdcard",
+                            caption: "Pour les portages maison : le dossier switch/ de la carte SD, lu par le jeu comme sdmc:/switch/… Importe le dossier switch, le dossier qui le contient, ou le zip du portage.")
+                }
+                .buttonStyle(.plain).accessibilityIdentifier("game-switch")
                 Hairline()
             }
             if !id.isEmpty {
@@ -1218,6 +1287,7 @@ struct GameSheet: View {
         else if on == 0 { modsLine = mods.count == 1 ? String(localized: "1 désactivé") : String(localized: "\(mods.count) désactivés") }
         else { modsLine = on == 1 ? String(localized: "1 actif") : String(localized: "\(on) actifs") }
         if Mods.rebuildNeeded(titleId: id), item.state == .built { modsLine += " · " + String(localized: "à reconstruire") }
+        switchLine = SwitchImport.summaryLine(titleId: id)
         let gid = id
         Task.detached {
             let build = gid.isEmpty ? 0 : Storage.sizeOffMain(Engine.gameDir(gid))
