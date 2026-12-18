@@ -153,7 +153,7 @@ fn important_usage_bytes(path: &Path) -> Option<i64> {
             std::ptr::null(),
             bytes.as_ptr(),
             bytes.len() as isize,
-            0,
+            u8::from(path.is_dir()),
         );
         if url.is_null() {
             return None;
