@@ -58,6 +58,8 @@ struct HyperCoreApp: App {
         // $HOME/Documents, and the shim guessing Documents found no
         // gameapp.config there (chain rc=2, "engine could not start").
         setenv("IBUILDER_DOCS_ROOT", Engine.documents.path, 1)
+        // Homebrew ports: small NSP with no RomFS, data in sdmc:/switch — build must not refuse.
+        setenv("HC_VFS_ALLOW_NO_ROMFS", "1", 1)
         LaunchBreadcrumb.mark("init")
         if Self.isTVPlayerLaunch {
             LaunchBreadcrumb.mark("tv-gate-pending")
