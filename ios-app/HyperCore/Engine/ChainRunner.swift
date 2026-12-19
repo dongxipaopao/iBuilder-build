@@ -416,6 +416,11 @@ final class ChainRunner: ObservableObject {
         stopping = false
         stopRequest = 0
         resetStopWanted()
+        // An explicit build supersedes a stale boot request: a Play boot that
+        // died leaves `gameapp.boot-only` attempted, and the chain would boot
+        // stage 5 (94%) instead of building, crashing every later build.
+        try? FileManager.default.removeItem(
+            at: Engine.documents.appendingPathComponent("gameapp.boot-only"))
         lastRunWasReassembly = false
         lastRunWasPlay = false
         lastRunGameID = (game?.id ?? titleId ?? container.flatMap { FolderScan.titleId(in: $0.lastPathComponent) })?.uppercased()
