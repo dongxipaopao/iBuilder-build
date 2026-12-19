@@ -545,13 +545,18 @@ fn chain_inner(ctx: &mut Ctx) -> ChainReport {
     // rewritten anything. The request is NOT removed here: boot_only() marks it attempted before the boot and consumes it once the boot has come back, so a boot that dies leaves it for the next
     // tap (docs/DECISIONS.md trap 28).
     if ctx.docs.boot_only().exists() {
-        // An explicit build names its container (`nsp=`/`nup=` + `game=`); a Play
-        // config names none. A boot that died leaves the request `attempted`, and
-        // it must never hijack the next build into stage 5 (94% then crash, and
-        // every later build of any game the same). The build supersedes it.
+        // Only a STALE request may be superseded by a build: a boot that died
+        // leaves it `attempted`. A fresh Play tap rewrites it armed
+        // ("boot the framework..."), and the Play config still carries the
+        // build's `nsp=` (refreshPlayConfig keeps it), so `nsp=` alone must
+        // never turn Play into a rebuild that returns 0 without booting
+        // (0.3.59: "stopped before showing a picture", stage memory-observer).
+        let request = std::fs::read_to_string(ctx.docs.boot_only()).ok();
+        let stale = crate::state::classify_boot_request(true, request.as_deref())
+            == crate::state::BootRequestState::Attempted;
         let explicit_build = ctx.cfg.get_nonempty("nsp").is_some()
             || ctx.cfg.get_nonempty("nup").is_some();
-        if explicit_build {
+        if stale && explicit_build {
             boot_only_consume(
                 ctx,
                 "an explicit build supersedes a stale boot request left by a boot that died",
