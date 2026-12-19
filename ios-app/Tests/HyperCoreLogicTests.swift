@@ -4385,6 +4385,10 @@ private func testPlayConfigRefresh() {
                "a repeated key goes, a comment stays")
     checkEqual(L.updated(" app_build =B1", values: [("app_build", "B2")]), "app_build=B2\n", "spaces around a key, no final newline")
     check(L.playValues(appBuild: "B", frameworkId: "F", shaderChain: "c", packs: nil).allSatisfy { $0.key != "shader_packs" }, "no game: the config's pack folder is kept")
+    check(L.needsGuestFile(isTV: true, increasedMemory: true), "TV always file-backs guest memory")
+    check(L.needsGuestFile(isTV: false, increasedMemory: false), "no increased-memory entitlement: file-back or Play jetsams")
+    check(!L.needsGuestFile(isTV: false, increasedMemory: true), "entitled phone keeps anonymous guest memory")
+    check(!L.needsGuestFile(isTV: false, increasedMemory: nil), "unreadable entitlement keeps the normal path")
 }
 
 /// Review of 16f4fa1: the boot of a game reads the config refreshed for it; the game sheet offers « Jouer » only to a game the boot accepts; the shader preparation names
