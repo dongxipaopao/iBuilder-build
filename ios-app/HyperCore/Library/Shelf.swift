@@ -670,6 +670,8 @@ final class Shelf: ObservableObject {
             // its shader preparation leaves the queue first: run later, it made `games/<ID>/` again for its `prepare.tsv`, and the library showed that folder
             // as a game to build, named by its id (Ocarina of Time, 2026-12-07: « Prêts à construire : 0400486024DEC000 », « Préparation des shaders · 1 jeu en attente »)
             ShaderPrep.shared.dequeue(g.id)
+            // a stale boot request for the deleted game must not hijack the next build into stage 5
+            try? fm.removeItem(at: Engine.documents.appendingPathComponent("gameapp.boot-only"))
             try? fm.removeItem(at: Engine.gameDir(g.id)); removed.append(String(localized: "jeu"))
             Task.detached(priority: .utility) { BuildSlots.remove(g.id) }
             RunJournal.app("jeu supprimé de la bibliothèque : \(g.id.uppercased()) (dossier games/, emplacement et préparation des shaders en file ; le paquet de shaders reste)")
