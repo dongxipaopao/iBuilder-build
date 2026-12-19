@@ -192,7 +192,7 @@ struct BootOverlay: View {
                     }
                     Text(progress.title).font(Theme.display(TVLayout.size(17, tv: 44), .bold)).foregroundStyle(.white)
                         .monospacedDigit()
-                    if let stage = LaunchBreadcrumb.currentStage {
+                    if let stage = LaunchBreadcrumb.currentStage, stage.hasPrefix("play-") {
                         Text(verbatim: "stage: \(stage)").font(.system(size: TVLayout.size(12, tv: 26), design: .monospaced)).foregroundStyle(Color.white.opacity(0.7))
                     }
                     Text(progress.detail).font(Theme.body(TVLayout.size(13, tv: 30))).foregroundStyle(Color.white.opacity(0.85))
