@@ -4377,8 +4377,8 @@ private func testPlayConfigRefresh() {
     let built = "extract_out=/D/extract\nshader_packs=/D/shaders/bindless_v1\napp_build=B1\nframework_id=F1\nshader_chain=da51882ee408\ngame=A.nsp\nnsp=/D/games/A.nsp\n"
     let v = L.playValues(appBuild: "B2", frameworkId: "F2", shaderChain: "e35f77e5041d", packs: "/D/shaders/classic_v1")
     let out = L.updated(built, values: v)
-    checkEqual(out, "extract_out=/D/extract\nshader_packs=/D/shaders/classic_v1\napp_build=B2\nframework_id=F2\nshader_chain=e35f77e5041d\ngame=A.nsp\nnsp=/D/games/A.nsp\n",
-               "the identity, the chain and the game's pack folder are rewritten in place, the rest kept")
+    checkEqual(out, "extract_out=/D/extract\nshader_packs=/D/shaders/classic_v1\napp_build=B2\nframework_id=F2\nshader_chain=e35f77e5041d\ngame=A.nsp\nnsp=\nnup=\nnsp_update=\nnsp_dlc=\nnsp_title=\n",
+               "identity, chain and pack folder rewritten; package keys emptied so Play is boot-only, never a build")
     check(L.updated(out ?? "", values: v) == nil, "a config already right is not written again")
     checkEqual(L.updated("game=A.nsp\n", values: [("app_build", "B2"), ("shader_chain", "")]), "game=A.nsp\napp_build=B2\nshader_chain=\n", "a missing key is added at the end")
     checkEqual(L.updated("app_build=B1\n# app_build=x\napp_build=B0\n", values: [("app_build", "B2")]), "app_build=B2\n# app_build=x\n",
