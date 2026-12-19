@@ -608,7 +608,10 @@ final class Shelf: ObservableObject {
         Task { @MainActor in
             // « Vérification des shaders du démarrage… »: the libraries the engine's boot head needs are compiled again first (seconds when Metal's cache still holds them, a visible bar when it
             // does not: not a black screen). Only for a game with a preparation; « Passer » ends it (Engine/BootRefill.swift)
-            if !skipRefill && !self.playAnyway.contains(g.id) {
+            // No increased-memory entitlement: compiling the boot head in
+            // this process only raises the footprint Play then jetsams on.
+            let lowMemory = SigningInspector.current.hasIncreasedMemoryLimit == false
+            if !skipRefill && !lowMemory && !self.playAnyway.contains(g.id) {
                 await BootRefill.shared.run(game: g)
             }
             self.startingPlay = false
