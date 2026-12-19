@@ -45,4 +45,13 @@ enum PlayConfigLogic {
         if let packs { v.append(("shader_packs", packs)) }
         return v
     }
+
+    /// Play must file-back guest memory when the app has no increased-memory
+    /// entitlement (standalone SideStore profile: settings show 否, ~3.49 GB
+    /// usable): anonymous guest pool + host margin jetsams at boot with no
+    /// dialog (0.3.60 Play flash-crash, no rebuild involved). TV already
+    /// forces it; an unreadable entitlement keeps the normal path.
+    static func needsGuestFile(isTV: Bool, increasedMemory: Bool?) -> Bool {
+        isTV || increasedMemory == false
+    }
 }
