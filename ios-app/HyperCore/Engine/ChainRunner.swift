@@ -933,15 +933,23 @@ final class ChainRunner: ObservableObject {
         // TV, point it at Caches (writable and purgeable there, unlike Documents), and lower
         // the free-space floor from the iPhone default 2 GB, which a TV full of apps may not
         // have. A value the player set in env.txt (already in the environment) wins.
-        if DeviceCompat.isTV {
+        // Same on a phone whose profile has no increased-memory entitlement
+        // (standalone SideStore install): the anonymous guest pool jetsams
+        // Play at boot (0.3.60 flash-crash). File-back it like a TV, and ask
+        // the host for its low-memory path unless the player set it.
+        let guestFile = PlayConfigLogic.needsGuestFile(
+            isTV: DeviceCompat.isTV,
+            increasedMemory: SigningInspector.current.hasIncreasedMemoryLimit)
+        if guestFile {
             let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("guest-mem", isDirectory: true)
             try? FileManager.default.createDirectory(at: caches, withIntermediateDirectories: true)
-            // Unconditional on a TV: env.txt was applied at launch and may carry
+            // Unconditional here: env.txt was applied at launch and may carry
             // DM_GUEST_FILE=0 (an iPhone tuning), which would silently undo the
-            // file backing and let jetsam kill the game at the ~2 GB cap.
-            setenv("IBUILDER_TV", "1", 1)
+            // file backing and let jetsam kill the game at the cap.
+            if DeviceCompat.isTV { setenv("IBUILDER_TV", "1", 1) }
             setenv("DM_GUEST_FILE", "1", 1)
+            if getenv("DM_LOW_MEMORY") == nil { setenv("DM_LOW_MEMORY", "1", 1) }
             // Clear a stale DM_AS_AT from env.txt (an address from another process
             // would make the host MAP_FIXED over whatever lives there now). The
             // guest VA block itself is still reserved by the chain right after the
@@ -958,9 +966,11 @@ final class ChainRunner: ObservableObject {
             // tvOS -- the present's scaler would weak-bind its classes to zero) and
             // phone/touch haptics (no taptic engine, no touch pad). Controller
             // rumble is the physical pad's own and is not touched here.
-            setenv("DM_PRESENT_UPSCALE", "off", 1)
-            setenv("DM_PHONE_HAPTICS", "0", 1)
-            setenv("DM_TOUCH_HAPTICS", "0", 1)
+            if DeviceCompat.isTV {
+                setenv("DM_PRESENT_UPSCALE", "off", 1)
+                setenv("DM_PHONE_HAPTICS", "0", 1)
+                setenv("DM_TOUCH_HAPTICS", "0", 1)
+            }
             LaunchBreadcrumb.markPlay("play-guest-file-env")
         }
         setenv("IBUILDER_DOCS_ROOT", Engine.documents.path, 1)
