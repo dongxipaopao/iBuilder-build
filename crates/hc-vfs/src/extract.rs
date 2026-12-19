@@ -1906,12 +1906,27 @@ fn choose_program<'a>(
     }
     let (position, _) = best.ok_or(Error::NoProgram)?;
     candidates[position].chosen = true;
-    // Only a program NCA with NO RomFS section at all is a homebrew port
-    // (data in sdmc:/switch). A delta/sparse/unreadable RomFS section must
-    // still refuse here: letting it through wrote an empty RomFS.img and
-    // crashed later stages (Super Impossible Road regression).
-    let genuine_no_romfs = facts[position].is_none()
-        && src.ncas[source[position]].h.romfs_section().is_none();
+    // A homebrew port (data in sdmc:/switch) has no RomFS section at all, or
+    // only a vestigial one: hacbrewpack-style NSPs carry an empty/tiny RomFS
+    // section (a few hash blocks, no readable image) beside the ExeFS. Both
+    // build with an empty RomFS.img. A delta/sparse RomFS section must still
+    // refuse here: it is large (its virtual image is the whole game) and/or
+    // CTR-Ex, and letting it through wrote an empty RomFS.img and crashed
+    // later stages (Super Impossible Road regression).
+    let section = src.ncas[source[position]].h.romfs_section();
+    let vestigial_romfs = match section {
+        None => true,
+        Some(s) => s.encryption != 4 && s.size() <= 0x1_0000,
+    };
+    let genuine_no_romfs = vestigial_romfs
+        && (facts[position].is_none()
+            || facts[position].as_ref().is_some_and(|f| !f.complete));
+    if genuine_no_romfs {
+        // the vestigial section holds no readable image: drop its facts so
+        // the extraction writes the empty DMROMFS1, exactly as no section
+        facts[position] = None;
+        candidates[position].romfs = None;
+    }
     if !candidates[position].complete && !genuine_no_romfs {
         return Err(Error::Unsupported(format!(
             "{}: 唯一程序 NCA 没有自包含 RomFS（delta、sparse 或无法读取）——此标题的镜像在更新包中：请用 base + update 提取。移植版小 NSP 无 RomFS 属正常，数据在 switch 文件夹，请通过添加移植版导入后构建",
