@@ -37,7 +37,11 @@ enum PlayConfigLogic {
 
     /// What a boot of this app needs the config to say: the app's identity and shader chain, and the game's pack folder (`packs`: `nil` keeps the config's).
     static func playValues(appBuild: String, frameworkId: String, shaderChain: String, packs: String?) -> [(key: String, value: String)] {
-        var v: [(key: String, value: String)] = [("app_build", appBuild), ("framework_id", frameworkId), ("shader_chain", shaderChain)]
+        // Play boots the built framework only: the build's package keys go
+        // empty, so the chain can never read Play as an explicit build and
+        // consume the boot-only request into a rebuild (0.3.59).
+        var v: [(key: String, value: String)] = [("app_build", appBuild), ("framework_id", frameworkId), ("shader_chain", shaderChain),
+                                                  ("nsp", ""), ("nup", ""), ("nsp_update", ""), ("nsp_dlc", ""), ("nsp_title", "")]
         if let packs { v.append(("shader_packs", packs)) }
         return v
     }
