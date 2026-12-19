@@ -1015,7 +1015,15 @@ impl NspReader for RustNsp {
                 Err(ibuilder_nup::Error::Cancelled) => return Err(PipelineError::Cancelled),
                 Err(e) => {
                     let msg = e.to_string();
-                    let no_romfs = msg.contains("aucune section RomFS")
+                    // the extraction already judged this a port with no readable
+                    // RomFS (it wrote the empty 56-byte DMROMFS1): whatever the
+                    // image writer calls the vestigial section, empty is right
+                    let extract_empty = report
+                        .romfs
+                        .as_ref()
+                        .is_some_and(|w| w.bytes == 56);
+                    let no_romfs = extract_empty
+                        || msg.contains("aucune section RomFS")
                         || msg.contains("没有可读的 RomFS");
                     if !no_romfs {
                         return Err(PipelineError::failed(format!("{name}：RomFS.img：{msg}")));
